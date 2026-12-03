@@ -1,48 +1,163 @@
+import type { ReactNode } from "react";
+import Stack from "@/components/reactbits/Stack";
 import type { Project } from "@/lib/research/types";
+import "./PlanView.css";
+
+/* Diagram geometry in the SVG's own 900 x 600 units. The HTML labels use the same
+   percentages, so they stay on their nodes at any width. */
+const W = 900;
+const H = 600;
+const Q_X = 110;
+const H_X = 380;
+const E_X = 560;
+const at = (x: number, y: number) => ({ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` });
+
+/** Splits text on [S1]-style markers and renders each marker as a chip that opens that source. */
+function Cited({ text, onOpen }: { text: string; onOpen: (id: string) => void }) {
+  const parts = text.split(/\[(S\d+)\]/);
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <button
+            // biome-ignore lint/suspicious/noArrayIndexKey: the split is static and its order never changes
+            key={`cite-${i}`}
+            type="button"
+            className="ph-cite"
+            onClick={() => onOpen(part)}
+            aria-label={`Open source ${part}`}
+          >
+            {part}
+          </button>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
 
 /* ── plan: question → hypotheses → experiments ─────────────────────────── */
-export function PlanView({ project, onOpenSource }: { project: Project; onOpenSource: (id: string) => void }) {
+export function PlanView({
+  project,
+  onOpenSource,
+}: {
+  project: Project;
+  onOpenSource: (id: string) => void;
+}) {
   const plan = project.plan;
-  if (!plan) return <div className="ph-view ph-empty"><p>The plan appears once the map is done.</p></div>;
-  const hy = plan.hypotheses.map((h, i) => ({ ...h, y: 150 + i * (300 / Math.max(1, plan.hypotheses.length - 1)) }));
-  const ex = plan.experiments.map((e, i) => ({ ...e, y: 70 + i * (460 / Math.max(1, plan.experiments.length - 1)) }));
-  const curve = (x1: number, y1: number, x2: number, y2: number) => `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
+  if (!plan)
+    return (
+      <div className="ph-view ph-empty">
+        <p>The plan appears once the map is done.</p>
+      </div>
+    );
+  const hy = plan.hypotheses.map((h, i) => ({
+    ...h,
+    y: 150 + i * (300 / Math.max(1, plan.hypotheses.length - 1)),
+  }));
+  const ex = plan.experiments.map((e, i) => ({
+    ...e,
+    y: 70 + i * (460 / Math.max(1, plan.experiments.length - 1)),
+  }));
+  const curve = (x1: number, y1: number, x2: number, y2: number) =>
+    `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
+  const gpuMinutes = Math.floor(plan.limits.gpu_budget_seconds / 60);
+
+  const cards: ReactNode[] = [
+    ...hy.map((h) => (
+      <article key={`card-${h.id}`} className="ph-flash ph-flash-h">
+        <span className="ph-flash-id">{h.id} · hypothesis</span>
+        <p>
+          <Cited text={h.text} onOpen={onOpenSource} />
+        </p>
+      </article>
+    )),
+    ...ex.map((e) => (
+      <article key={`card-${e.id}`} className="ph-flash ph-flash-e">
+        <span className="ph-flash-id">
+          {e.id} · tests {e.hypothesis_id}
+        </span>
+        <h3>{e.title}</h3>
+        <p>{e.measures}</p>
+        <span className="ph-flash-meta">{e.est_gpu_minutes} GPU min</span>
+      </article>
+    )),
+  ];
+
   return (
     <div className="ph-view ph-plan">
-      <svg viewBox="0 0 900 600" className="ph-svg">
-        {hy.map((h, i) => (
-          <path key={h.id} d={curve(110, 300, 380, h.y)} className="ph-arc h" pathLength={1} style={{ animationDelay: `${i * 0.15}s` }} />
-        ))}
-        {ex.map((e, i) => {
-          const h = hy.find((x) => x.id === e.hypothesis_id) ?? hy[0];
-          return <path key={e.id} d={curve(380, h.y, 560, e.y)} className="ph-arc e" pathLength={1} style={{ animationDelay: `${0.4 + i * 0.12}s` }} />;
-        })}
-        <circle cx="110" cy="300" r="26" className="ph-qnode" />
-        <text x="110" y="306" textAnchor="middle" className="ph-qtext">Q</text>
+      <header className="ph-card ph-ticket">
+        <div className="ph-price">
+          <span>Price</span>
+          <b>€{(plan.est_credits / 10).toFixed(2)}</b>
+        </div>
+        <small>
+          {plan.est_credits} credits · at most {gpuMinutes} GPU minutes
+        </small>
+      </header>
+
+      <div className="ph-diagram">
+        <svg viewBox={`0 0 ${W} ${H}`} className="ph-svg" aria-hidden="true">
+          {hy.map((h, i) => (
+            <path
+              key={h.id}
+              d={curve(Q_X, 300, H_X, h.y)}
+              className="ph-arc h"
+              pathLength={1}
+              style={{ animationDelay: `${i * 0.15}s` }}
+            />
+          ))}
+          {ex.map((e, i) => {
+            const h = hy.find((x) => x.id === e.hypothesis_id) ?? hy[0];
+            return (
+              <path
+                key={e.id}
+                d={curve(H_X, h.y, E_X, e.y)}
+                className="ph-arc e"
+                pathLength={1}
+                style={{ animationDelay: `${0.4 + i * 0.12}s` }}
+              />
+            );
+          })}
+          <circle cx={Q_X} cy={300} r={26} className="ph-qnode" />
+          <text x={Q_X} y={306} textAnchor="middle" className="ph-qtext">
+            Q
+          </text>
+          {hy.map((h) => (
+            <circle key={h.id} cx={H_X} cy={h.y} r={12} className="ph-hdot" />
+          ))}
+          {ex.map((e) => (
+            <circle key={e.id} cx={E_X} cy={e.y} r={7} className="ph-edot" />
+          ))}
+        </svg>
+
         {hy.map((h) => (
-          <g key={h.id} className="ph-hnode">
-            <circle cx="380" cy={h.y} r="12" />
-            <text x="380" y={h.y - 24} textAnchor="middle" className="ph-hlabel">{h.id}</text>
-          </g>
+          <div key={h.id} className="ph-hlab" style={at(H_X - 22, h.y)}>
+            <span className="ph-hlab-id">{h.id}</span>
+            <p>
+              <Cited text={h.text} onOpen={onOpenSource} />
+            </p>
+          </div>
         ))}
         {ex.map((e) => (
-          <g key={e.id} className="ph-enode">
-            <circle cx="560" cy={e.y} r="7" />
-            <text x="578" y={e.y - 4} className="ph-etitle">{e.id} · {e.title}</text>
-            <text x="578" y={e.y + 16} className="ph-emeta">{e.measures} · {e.est_gpu_minutes} GPU min</text>
-          </g>
-        ))}
-      </svg>
-      <div className="ph-hyps">
-        {plan.hypotheses.map((h) => (
-          <p key={h.id}><b>{h.id}</b>{h.text}</p>
+          <div key={e.id} className="ph-elab" style={at(E_X + 18, e.y)}>
+            <b>
+              {e.id} · {e.title}
+            </b>
+            <span>
+              {e.measures} · {e.est_gpu_minutes} GPU min
+            </span>
+          </div>
         ))}
       </div>
-      <div className="ph-card ph-ticket">
-        <span>Price</span>
-        <b>€{(plan.est_credits / 10).toFixed(2)}</b>
-        <small>{plan.est_credits} credits · 10 base + 2 per GPU minute · the agent cannot spend more than {Math.round(plan.limits.gpu_budget_seconds / 60)} GPU minutes</small>
-      </div>
+
+      <section className="ph-flash-deck" aria-label="Plan flash cards">
+        <p className="ph-flash-cap">Flash cards · {cards.length} · flick the top card away</p>
+        <div className="ph-stack-box">
+          <Stack cards={cards} layout="deck" radius={14} />
+        </div>
+      </section>
     </div>
   );
 }

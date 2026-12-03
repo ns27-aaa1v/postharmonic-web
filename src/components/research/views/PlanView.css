@@ -1,0 +1,199 @@
+/* Plan view. Overrides research.css for .ph-plan; every selector is scoped under .ph-ws .ph-plan. */
+
+.ph-ws .ph-plan {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+}
+
+/* Price ticket: normal flow, a header row above the diagram. */
+.ph-ws .ph-plan .ph-ticket {
+  position: static;
+  width: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 24px;
+  padding: 14px 18px;
+  justify-self: start;
+}
+.ph-ws .ph-plan .ph-price {
+  display: grid;
+  gap: 4px;
+}
+.ph-ws .ph-plan .ph-ticket span {
+  font-family: var(--ph-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ph-fg-2);
+}
+.ph-ws .ph-plan .ph-ticket b {
+  font-family: var(--ph-display);
+  font-weight: 700;
+  font-size: 40px;
+  line-height: 1;
+  color: var(--ph-glow);
+}
+.ph-ws .ph-plan .ph-ticket small {
+  max-width: 46ch;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ph-fg-2);
+}
+
+/* Diagram: a box with the SVG's 900 x 600 aspect, HTML labels placed over it. */
+.ph-ws .ph-plan .ph-diagram {
+  position: relative;
+  width: min(100%, 900px);
+  aspect-ratio: 900 / 600;
+}
+.ph-ws .ph-plan .ph-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ph-ws .ph-plan .ph-hdot {
+  fill: var(--ph-paper);
+}
+.ph-ws .ph-plan .ph-edot {
+  fill: var(--ph-paper);
+}
+
+/* Hypothesis text: beside its node, to the left, wrapping to two or three lines. */
+.ph-ws .ph-plan .ph-hlab {
+  position: absolute;
+  width: 220px;
+  transform: translate(-100%, -50%);
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ph-line);
+  border-left: 3px solid var(--ph-red);
+  background: color-mix(in srgb, var(--ph-night) 90%, transparent);
+}
+.ph-ws .ph-plan .ph-hlab-id {
+  font-family: var(--ph-display);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ph-glow);
+}
+.ph-ws .ph-plan .ph-hlab p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--ph-fg);
+}
+
+/* Experiment labels: right of their node. */
+.ph-ws .ph-plan .ph-elab {
+  position: absolute;
+  width: 290px;
+  transform: translate(0, -50%);
+  display: grid;
+  gap: 2px;
+}
+.ph-ws .ph-plan .ph-elab b {
+  font-family: var(--ph-display);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--ph-fg);
+}
+.ph-ws .ph-plan .ph-elab span {
+  font-family: var(--ph-mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ph-fg-2);
+}
+
+/* Citation chips: [S1] markers become buttons. Red fill is --ph-red-deep so white text passes contrast. */
+.ph-ws .ph-plan .ph-cite {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 0 6px;
+  height: 18px;
+  line-height: 18px;
+  font-family: var(--ph-mono);
+  font-size: 11.5px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ph-red-deep);
+  color: #fff;
+  cursor: pointer;
+  vertical-align: 1px;
+  transition: filter 0.2s;
+}
+.ph-ws .ph-plan .ph-cite:hover {
+  filter: brightness(1.15);
+}
+
+/* Flash cards: a Stack of fixed-size dark cards. */
+.ph-ws .ph-plan .ph-flash-deck {
+  display: grid;
+  gap: 10px;
+}
+.ph-ws .ph-plan .ph-flash-cap {
+  margin: 0;
+  font-family: var(--ph-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ph-fg-2);
+}
+.ph-ws .ph-plan .ph-stack-box {
+  position: relative;
+  width: min(100%, 440px);
+  height: 230px;
+}
+.ph-ws .ph-plan .ph-flash {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--ph-line);
+  border-top: 3px solid var(--ph-red);
+  background: var(--ph-ink);
+  color: var(--ph-fg);
+  overflow: hidden;
+}
+.ph-ws .ph-plan .ph-flash-e {
+  border-top-color: var(--ph-glow);
+}
+.ph-ws .ph-plan .ph-flash-id {
+  font-family: var(--ph-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ph-glow);
+}
+.ph-ws .ph-plan .ph-flash p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.ph-ws .ph-plan .ph-flash h3 {
+  margin: 0;
+  font-family: var(--ph-display);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.25;
+}
+.ph-ws .ph-plan .ph-flash-meta {
+  margin-top: auto;
+  font-family: var(--ph-mono);
+  font-size: 11.5px;
+  color: var(--ph-fg-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-ws .ph-plan .ph-cite {
+    transition: none;
+  }
+}

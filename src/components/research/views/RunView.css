@@ -1,0 +1,115 @@
+/* RunView overrides. Scoped under .ph-ws .ph-run so they win over research.css. */
+
+.ph-ws .ph-run {
+  grid-template-rows: auto auto auto 1fr;
+}
+
+.ph-ws .ph-run .ph-run-cap {
+  margin: 0;
+  font-family: var(--ph-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--ph-fg-2);
+}
+.ph-ws .ph-run .ph-run-cap b {
+  font-weight: 600;
+  color: var(--ph-fg);
+}
+
+/* 11.5px floor for labels (research.css sets 10px) */
+.ph-ws .ph-run .ph-gauge span,
+.ph-ws .ph-run .ph-stat span {
+  font-size: 11.5px;
+}
+
+/* units next to the big numbers */
+.ph-ws .ph-run .ph-stat small {
+  margin-left: 0.3em;
+  font-family: var(--ph-text);
+  font-size: 14px;
+  font-weight: 500;
+  text-transform: none;
+  color: var(--ph-fg-2);
+}
+
+/* lanes: one more column for the status word */
+.ph-ws .ph-run .ph-lane {
+  grid-template-columns: 34px minmax(0, 1.2fr) minmax(0, 1.5fr) 96px 130px 92px;
+}
+.ph-ws .ph-run .ph-lane-gpu,
+.ph-ws .ph-run .ph-lane-metric {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ph-ws .ph-run .ph-lane-status {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--ph-mono);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--ph-fg-2);
+}
+.ph-ws .ph-run .ph-lane-status i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  background: transparent;
+}
+.ph-ws .ph-run .ph-lane.ph-s-pending .ph-lane-status i {
+  border-style: dashed;
+}
+.ph-ws .ph-run .ph-lane.ph-s-running .ph-lane-status {
+  color: var(--ph-glow);
+  font-weight: 600;
+}
+.ph-ws .ph-run .ph-lane.ph-s-running .ph-lane-status i {
+  background: var(--ph-glow);
+  animation: ph-run-dot 1.2s ease-in-out infinite;
+}
+.ph-ws .ph-run .ph-lane.ph-s-done .ph-lane-status {
+  color: var(--ph-green);
+}
+.ph-ws .ph-run .ph-lane.ph-s-done .ph-lane-status i {
+  background: var(--ph-green);
+}
+.ph-ws .ph-run .ph-lane.ph-s-failed .ph-lane-status {
+  color: #ff8a98;
+}
+.ph-ws .ph-run .ph-lane.ph-s-failed .ph-lane-status i {
+  background: #ff8a98;
+}
+
+@keyframes ph-run-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* log: timestamps are elapsed time now; lift their contrast */
+.ph-ws .ph-run .ph-term time {
+  color: var(--ph-fg-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .ph-ws .ph-run .ph-lane {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+  .ph-ws .ph-run .ph-lane-gpu,
+  .ph-ws .ph-run .ph-lane-status {
+    grid-column: 2;
+    justify-self: start;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-ws .ph-run .ph-lane.ph-s-running .ph-lane-status i {
+    animation: none;
+  }
+}
