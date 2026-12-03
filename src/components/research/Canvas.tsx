@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import type { Project, RunEvent, Source } from "@/lib/research/types";
 
 export const TABS = ["map", "plan", "run", "findings", "watch"] as const;
@@ -238,13 +239,18 @@ function FindingsView({ project }: { project: Project }) {
       {f.provenance && (
         <div className="ph-card ph-jobs">
           <header><b>What ran</b><span>every number traces to a job</span></header>
-          <table>
-            <tbody>
+          <Table>
+            <TableBody>
               {f.provenance.jobs.map((j) => (
-                <tr key={j.job_id}><td>{j.experiment_id}</td><td><code>{j.command}</code></td><td>exit {j.exit_code}</td><td>{(j.gpu_seconds / 60).toFixed(1)} min</td></tr>
+                <TableRow key={j.job_id}>
+                  <TableCell>{j.experiment_id}</TableCell>
+                  <TableCell><code>{j.command}</code></TableCell>
+                  <TableCell className="text-right tabular-nums">exit {j.exit_code}</TableCell>
+                  <TableCell className="text-right tabular-nums">{(j.gpu_seconds / 60).toFixed(1)} min</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </div>
@@ -265,7 +271,7 @@ function WatchView({ project }: { project: Project }) {
             <span className="ph-tag">{h.found_by === "monitor" ? "New · monitor" : "Recent · search"}</span>
             <h3>{h.title}</h3>
             <p>{h.relevance_note}</p>
-            <button type="button" className="ph-link">Start follow-up →</button>
+            <span className="ph-link">Start follow-up →</span>
           </li>
         ))}
       </ol>

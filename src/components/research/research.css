@@ -64,13 +64,13 @@
 .ph-approve { align-self: flex-start; font-family: var(--ph-display); font-weight: 600; font-size: 15px; letter-spacing: 0.02em; padding: 12px 20px; border-radius: 8px; background: var(--ph-red); color: white; border: 0; cursor: pointer; box-shadow: 0 10px 30px -10px var(--ph-red); transition: translate 0.2s, background 0.2s; }
 .ph-approve:hover:not(:disabled) { background: var(--ph-glow); translate: 0 -2px; }
 .ph-approve:disabled { opacity: 0.6; cursor: progress; }
-.ph-link { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--ph-glow); font-weight: 700; font-size: 14px; cursor: pointer; }
+.ph-link { align-self: flex-start; height: auto; background: none; border: 0; padding: 0; color: var(--ph-glow); font-weight: 700; font-size: 14px; cursor: pointer; }
 .ph-link:hover { text-decoration: underline; }
 .ph-log { list-style: none; font-family: var(--ph-mono); font-size: 12px; display: flex; flex-direction: column; gap: 4px; color: var(--ph-fg-2); padding: 0; margin: 0; }
 .ph-log li { animation: ph-in 0.4s var(--ph-ease) both; }
 .ph-log li::before { content: "› "; color: var(--ph-glow); }
 .ph-log .ph-l-metric { color: var(--ph-fg); }
-.ph-verdict { display: inline-block; margin: 2px 6px 2px 0; font-family: var(--ph-mono); font-size: 11px; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; }
+.ph-verdict { margin: 2px 6px 2px 0; font-family: var(--ph-mono); font-size: 11px; text-transform: uppercase; border-radius: 4px; border: 0; }
 .ph-v-supported.ph-verdict { background: var(--ph-green); color: #07240f; }
 .ph-v-refuted.ph-verdict { background: var(--ph-red); color: white; }
 .ph-v-inconclusive.ph-verdict { background: var(--ph-paper); color: var(--ph-ink); }
@@ -80,7 +80,7 @@
 .ph-composer { display: flex; gap: 10px; align-items: flex-end; margin: 0 16px 16px; padding: 10px 10px 10px 16px; border-radius: 14px; border: 1px solid var(--ph-line); background: color-mix(in srgb, var(--ph-ink) 70%, transparent); transition: border-color 0.2s; }
 .ph-composer:focus-within { border-color: var(--ph-glow); }
 .ph-composer textarea { flex: 1; resize: none; border: 0; outline: 0; background: none; color: var(--ph-fg); font: 500 15px/1.5 var(--ph-text); }
-.ph-composer button { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; border: 0; background: var(--ph-red); color: white; cursor: pointer; }
+.ph-composer button { width: 38px; height: 38px; border-radius: 10px; border: 0; background: var(--ph-red); color: white; }
 .ph-composer button:disabled { background: color-mix(in srgb, var(--ph-paper) 12%, transparent); cursor: default; }
 .ph-composer svg { width: 18px; height: 18px; }
 
@@ -201,8 +201,10 @@ b.ph-s-done { color: var(--ph-green); }
 .ph-report h4 { font-family: var(--ph-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ph-fg-2); margin-top: 12px; }
 .ph-report ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
 .ph-jobs { grid-column: 1 / -1; }
-.ph-jobs table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
-.ph-jobs td { padding: 7px 8px; border-top: 1px solid var(--ph-line); color: var(--ph-fg-2); }
+.ph-jobs table { margin-top: 8px; font-size: 13px; }
+.ph-jobs td { padding: 7px 8px; color: var(--ph-fg-2); }
+.ph-jobs tr { border-color: var(--ph-line); }
+.ph-jobs tr:hover { background: color-mix(in srgb, var(--ph-paper) 4%, transparent); }
 .ph-jobs td:first-child { font-family: var(--ph-display); font-weight: 600; color: var(--ph-glow); }
 .ph-jobs code { font-family: var(--ph-mono); font-size: 12px; color: var(--ph-fg); }
 

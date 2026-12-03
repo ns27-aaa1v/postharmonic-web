@@ -1,7 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
+import { lazy, Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states";
+
+// Agentation is PolyForm Shield, not MIT: development only, through a dynamic import so the
+// production bundle never contains it (see README).
+const Agentation = import.meta.env.DEV
+  ? lazy(() => import("agentation").then((m) => ({ default: m.Agentation })))
+  : null;
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
@@ -9,6 +16,11 @@ export const Route = createRootRouteWithContext<{
   component: () => (
     <AppShell>
       <Outlet />
+      {Agentation && (
+        <Suspense>
+          <Agentation endpoint="http://localhost:4747" />
+        </Suspense>
+      )}
     </AppShell>
   ),
   notFoundComponent: () => (

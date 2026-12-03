@@ -1,5 +1,8 @@
 import { ArrowUpIcon, CheckIcon, LoaderIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Project, RunEvent, Shortfall } from "@/lib/research/types";
 
 const eur = (credits: number) => `€${(credits / 10).toFixed(2)}`;
@@ -53,9 +56,10 @@ export function Chat({
           {status === "mapping" ? "Searching the web with Keenable and reading what comes back." : `I read ${sources.length} sources.`}
           <div className="ph-chips">
             {sources.map((s) => (
-              <button key={s.id} type="button" className="ph-chip" onClick={() => onShow("map")} title={s.title}>
-                {s.id}
-              </button>
+              <Tooltip key={s.id}>
+                <TooltipTrigger render={<button type="button" className="ph-chip" onClick={() => onShow("map")} />}>{s.id}</TooltipTrigger>
+                <TooltipContent>{s.title}</TooltipContent>
+              </Tooltip>
             ))}
             {status === "mapping" && <span className="ph-chip ph-ghost">reading…</span>}
           </div>
@@ -76,17 +80,17 @@ export function Chat({
                   <div><span>Held until it ends</span><b>{plan.reserve_credits}</b></div>
                 </div>
                 {status === "planned" && !shortfall && (
-                  <button type="button" className="ph-approve" onClick={onApprove} disabled={approving}>
+                  <Button size="lg" className="ph-approve" onClick={onApprove} disabled={approving}>
                     {approving ? "Starting…" : "Approve and run"}
-                  </button>
+                  </Button>
                 )}
                 {shortfall && (
                   <div className="ph-short">
                     <p>You need {shortfall.shortfall} more credits ({shortfall.available} available, {shortfall.required} needed).</p>
-                    <button type="button" className="ph-approve" onClick={onCheckout}>Buy credits with CREEM</button>
+                    <Button size="lg" className="ph-approve" onClick={onCheckout}>Buy credits with CREEM</Button>
                   </div>
                 )}
-                <button type="button" className="ph-link" onClick={() => onShow("plan")}>See the plan →</button>
+                <Button variant="link" className="ph-link" onClick={() => onShow("plan")}>See the plan →</Button>
               </>
             )}
           </Msg>
@@ -104,7 +108,7 @@ export function Chat({
                 <li key={e.seq} className={`ph-l-${e.type}`}>{e.message}</li>
               ))}
             </ol>
-            <button type="button" className="ph-link" onClick={() => onShow("run")}>Watch the run →</button>
+            <Button variant="link" className="ph-link" onClick={() => onShow("run")}>Watch the run →</Button>
           </Msg>
         )}
 
@@ -113,20 +117,20 @@ export function Chat({
             <p>
               Done in <b>{gpuMin} GPU minutes</b>.{" "}
               {findings.hypotheses.map((h) => (
-                <span key={h.id} className={`ph-verdict ph-v-${h.verdict}`}>{h.id} {h.verdict}</span>
+                <Badge key={h.id} className={`ph-verdict ph-v-${h.verdict}`}>{h.id} {h.verdict}</Badge>
               ))}
             </p>
             <p className="ph-dim">
               Charged {run.credits_charged} credits ({eur(run.credits_charged ?? 0)}), {run.credits_reserved - (run.credits_charged ?? 0)} released.
             </p>
-            <button type="button" className="ph-link" onClick={() => onShow("findings")}>Open the findings →</button>
+            <Button variant="link" className="ph-link" onClick={() => onShow("findings")}>Open the findings →</Button>
           </Msg>
         )}
 
         {watch.status !== "off" && (
           <Msg who="agent" live={watch.status === "checking"}>
             {watch.status === "checking" ? "Setting up a Keenable Monitor on your topic." : `Watching your topic. ${watch.hits.length} new papers so far.`}
-            {watch.hits.length > 0 && <button type="button" className="ph-link" onClick={() => onShow("watch")}>See what is new →</button>}
+            {watch.hits.length > 0 && <Button variant="link" className="ph-link" onClick={() => onShow("watch")}>See what is new →</Button>}
           </Msg>
         )}
 
@@ -157,7 +161,7 @@ export function Chat({
             }
           }}
         />
-        <button type="submit" aria-label="Ask" disabled={draft.trim().length < 10}><ArrowUpIcon /></button>
+        <Button type="submit" size="icon-lg" aria-label="Ask" disabled={draft.trim().length < 10}><ArrowUpIcon /></Button>
       </form>
     </section>
   );

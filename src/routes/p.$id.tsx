@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Workspace } from "@/components/research/Workspace";
 import { ErrorState } from "@/components/states";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/research/api";
 import type { RunEvent, Shortfall } from "@/lib/research/types";
 
@@ -58,7 +59,15 @@ function ProjectPage() {
       </div>
     );
   }
-  if (!project.data) return <div className="ph-ws" />;
+  if (!project.data) {
+    return (
+      <div className="flex flex-col gap-3 px-5 py-6 md:px-8">
+        <Skeleton className="h-7 w-2/3" />
+        <Skeleton className="h-4 w-1/2" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
 
   return (
     <Workspace
