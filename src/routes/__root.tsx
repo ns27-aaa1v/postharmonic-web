@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, Link, Outlet } from "@tanstack/react-router";
+import { createRootRouteWithContext, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { EmptyState } from "@/components/states";
@@ -13,16 +13,7 @@ const Agentation = import.meta.env.DEV
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
 }>()({
-  component: () => (
-    <AppShell>
-      <Outlet />
-      {Agentation && (
-        <Suspense>
-          <Agentation endpoint="http://localhost:4747" />
-        </Suspense>
-      )}
-    </AppShell>
-  ),
+  component: Root,
   notFoundComponent: () => (
     <div className="px-5 py-6 md:px-8">
       <EmptyState title="No screen at this address">
@@ -34,3 +25,28 @@ export const Route = createRootRouteWithContext<{
     </div>
   ),
 });
+
+/** The research screens fill the window; everything else sits in the app shell. */
+function Root() {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const bare = path === "/demo" || path.startsWith("/p/");
+  const dev = Agentation && (
+    <Suspense>
+      <Agentation endpoint="http://localhost:4747" />
+    </Suspense>
+  );
+  if (bare) {
+    return (
+      <div className="h-dvh">
+        <Outlet />
+        {dev}
+      </div>
+    );
+  }
+  return (
+    <AppShell>
+      <Outlet />
+      {dev}
+    </AppShell>
+  );
+}

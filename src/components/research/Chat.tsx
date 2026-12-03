@@ -1,17 +1,32 @@
 import { ArrowUpIcon, CheckIcon, LoaderIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Mark } from "@/components/shell/logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Project, RunEvent, Shortfall } from "@/lib/research/types";
+import type { Project, RunEvent, Shortfall, Source } from "@/lib/research/types";
+import { type Attachment, AttachmentChips, Connectors } from "./Connectors";
 
 const eur = (credits: number) => `€${(credits / 10).toFixed(2)}`;
+/** "LoRA: Low-Rank Adaptation…" → "LoRA"; long titles keep their first three words. */
+export const shortName = (s: Source) => (s.title.includes(":") ? s.title.split(":")[0] : s.title.split(" ").slice(0, 3).join(" "));
 
-function Msg({ who, children, live }: { who: "you" | "agent"; children: ReactNode; live?: boolean }) {
+function You({ children }: { children: ReactNode }) {
   return (
-    <div className={`ph-msg ph-${who}`}>
-      <span className="ph-who">{who === "you" ? "You" : "postharmonic"}{live && <LoaderIcon className="ph-spin" />}</span>
+    <div className="ph-msg ph-you">
       <div className="ph-bubble">{children}</div>
+    </div>
+  );
+}
+
+function Agent({ children, live, by }: { children: ReactNode; live?: boolean; by?: string }) {
+  return (
+    <div className="ph-msg ph-agent">
+      <span className="ph-avatar" aria-hidden="true">{live ? <LoaderIcon className="ph-spin" /> : <Mark />}</span>
+      <div className="ph-bubble">
+        {children}
+        {by && <span className="ph-by">{by}</span>}
+      </div>
     </div>
   );
 }
@@ -25,6 +40,8 @@ export function Chat({
   onCheckout,
   onAsk,
   onShow,
+  onOpenSource,
+  demo,
 }: {
   project: Project;
   events: RunEvent[];
@@ -34,125 +51,160 @@ export function Chat({
   onCheckout: () => void;
   onAsk: (q: string) => void;
   onShow: (tab: string) => void;
+  onOpenSource: (id: string) => void;
+  demo?: boolean;
 }) {
   const end = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState("");
+  const [files, setFiles] = useState<Attachment[]>([]);
   const { status, sources, plan, run, findings, watch } = project;
+  const done = status === "done";
   const gpuMin = run ? (run.gpu_seconds / 60).toFixed(1) : "0";
-  const agentLines = events.filter((e) => e.source === "agent" || e.type === "metric").slice(-6);
+  const estMin = plan?.experiments.reduce((n, e) => n + e.est_gpu_minutes, 0) ?? 0;
+  // the chat carries milestones; the full log lives on the canvas
+  const milestones = events.filter((e) => e.type === "metric" || e.type === "done");
   const stage = ["mapping", "planning", "planned", "running", "done"].indexOf(status);
+  const busy = status === "mapping" || status === "planning" || status === "running";
+  const tooShort = draft.trim().length > 0 && draft.trim().length < 10;
+  const released = run && run.credits_charged != null ? run.credits_reserved - run.credits_charged : null;
 
-  // keep the newest message in view
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [sources.length, status, events.length, watch.hits.length]);
 
   return (
     <section className="ph-chat" aria-label="Conversation">
-      <div className="ph-thread">
-        <Msg who="you">{project.question}</Msg>
+      <div className="ph-thread" aria-live="polite">
+        <You>
+          {project.question}
+          {files.length > 0 && <span className="ph-with">with {files.length} attached {files.length === 1 ? "file" : "files"}</span>}
+        </You>
 
-        <Msg who="agent" live={status === "mapping"}>
-          {status === "mapping" ? "Searching the web with Keenable and reading what comes back." : `I read ${sources.length} sources.`}
+        <Agent live={status === "mapping"} by="Keenable Search">
+          <p>{status === "mapping" ? "Searching the web and reading what comes back." : `I read ${sources.length} sources.`}</p>
           <div className="ph-chips">
             {sources.map((s) => (
               <Tooltip key={s.id}>
-                <TooltipTrigger render={<button type="button" className="ph-chip" onClick={() => onShow("map")} />}>{s.id}</TooltipTrigger>
+                <TooltipTrigger render={<button type="button" className="ph-chip" onClick={() => onOpenSource(s.id)} />}>
+                  <b>{s.id}</b>
+                  {shortName(s)}
+                </TooltipTrigger>
                 <TooltipContent>{s.title}</TooltipContent>
               </Tooltip>
             ))}
-            {status === "mapping" && <span className="ph-chip ph-ghost">reading…</span>}
+            {status === "mapping" && <span className="ph-chip ph-ghost">reading</span>}
           </div>
-        </Msg>
+        </Agent>
 
         {stage >= 1 && (
-          <Msg who="agent" live={status === "planning"}>
-            {status === "planning" ? "Turning what is known into hypotheses and experiments." : null}
+          <Agent live={status === "planning"} by="Planner on Verda Inference">
+            {status === "planning" && <p>Turning what is known into hypotheses and experiments.</p>}
             {plan && (
               <>
                 <p>
-                  Here is a plan: <b>{plan.hypotheses.length} hypotheses</b>, <b>{plan.experiments.length} experiments</b>, about{" "}
-                  <b>{plan.experiments.reduce((n, e) => n + e.est_gpu_minutes, 0)} GPU minutes</b>.
+                  Here is a plan: <b>{plan.hypotheses.length} hypotheses</b>, <b>{plan.experiments.length} experiments</b>, about <b>{estMin} GPU minutes</b>.
                 </p>
-                <div className="ph-price">
-                  <div><span>Estimate</span><b>{plan.est_credits} credits</b></div>
-                  <div><span>You pay about</span><b className="ph-hot">{eur(plan.est_credits)}</b></div>
-                  <div><span>Held until it ends</span><b>{plan.reserve_credits}</b></div>
-                </div>
+                <dl className="ph-price">
+                  <div><dt>Estimate</dt><dd>{plan.est_credits} credits</dd></div>
+                  <div><dt>Price</dt><dd className="ph-hot">{eur(plan.est_credits)}</dd></div>
+                  <div><dt>Hold</dt><dd>{plan.reserve_credits} credits</dd></div>
+                </dl>
                 {status === "planned" && !shortfall && (
                   <Button size="lg" className="ph-approve" onClick={onApprove} disabled={approving}>
-                    {approving ? "Starting…" : "Approve and run"}
+                    {approving ? "Starting the run…" : `Approve and run · ${eur(plan.est_credits)}`}
                   </Button>
                 )}
                 {shortfall && (
                   <div className="ph-short">
-                    <p>You need {shortfall.shortfall} more credits ({shortfall.available} available, {shortfall.required} needed).</p>
+                    <p>You need {shortfall.shortfall} more credits: {shortfall.available} available, {shortfall.required} needed.</p>
                     <Button size="lg" className="ph-approve" onClick={onCheckout}>Buy credits with CREEM</Button>
                   </div>
                 )}
-                <Button variant="link" className="ph-link" onClick={() => onShow("plan")}>See the plan →</Button>
+                <Button variant="link" className="ph-link" onClick={() => onShow("plan")}>See the plan</Button>
               </>
             )}
-          </Msg>
+          </Agent>
         )}
 
-        {run && <Msg who="you"><CheckIcon className="ph-inline" /> Approved · {run.credits_reserved} credits held</Msg>}
+        {run && (
+          <You>
+            <CheckIcon className="ph-inline" /> Approved. {run.credits_reserved} credits held.
+          </You>
+        )}
 
         {run && (
-          <Msg who="agent" live={status === "running"}>
+          <Agent live={status === "running"} by="Claude Code · Boat VM · Verda H100">
             <p>
-              Running on an H100 in a Boat VM · <b>{gpuMin} GPU min</b> so far
+              {done ? "Ran" : "Running"} {run.experiments.length} experiments on an H100 · <b>{gpuMin} GPU min</b>
+              {done ? "" : " so far"}
             </p>
-            <ol className="ph-log">
-              {agentLines.map((e) => (
-                <li key={e.seq} className={`ph-l-${e.type}`}>{e.message}</li>
-              ))}
-            </ol>
-            <Button variant="link" className="ph-link" onClick={() => onShow("run")}>Watch the run →</Button>
-          </Msg>
+            {milestones.length > 0 && (
+              <ul className="ph-milestones">
+                {milestones.map((e) => (
+                  <li key={e.seq} className={`ph-l-${e.type}`}>
+                    <CheckIcon />
+                    {e.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!done && <Button variant="link" className="ph-link" onClick={() => onShow("run")}>Watch the run</Button>}
+          </Agent>
         )}
 
         {findings && run && (
-          <Msg who="agent">
-            <p>
-              Done in <b>{gpuMin} GPU minutes</b>.{" "}
+          <Agent by="Credits via CREEM">
+            <p>Done. Here is what the experiments say:</p>
+            <ul className="ph-verdict-list">
               {findings.hypotheses.map((h) => (
-                <Badge key={h.id} className={`ph-verdict ph-v-${h.verdict}`}>{h.id} {h.verdict}</Badge>
+                <li key={h.id}>
+                  <Badge className={`ph-verdict ph-v-${h.verdict}`}>{h.verdict}</Badge>
+                  <span>{plan?.hypotheses.find((x) => x.id === h.id)?.text ?? h.id}</span>
+                </li>
               ))}
-            </p>
-            <p className="ph-dim">
-              Charged {run.credits_charged} credits ({eur(run.credits_charged ?? 0)}), {run.credits_reserved - (run.credits_charged ?? 0)} released.
-            </p>
-            <Button variant="link" className="ph-link" onClick={() => onShow("findings")}>Open the findings →</Button>
-          </Msg>
+            </ul>
+            {released != null && (
+              <p className="ph-ledger">
+                Charged <b>{run.credits_charged} credits ({eur(run.credits_charged ?? 0)})</b> for {gpuMin} GPU minutes · <b>{released} released</b>
+              </p>
+            )}
+            <Button variant="link" className="ph-link" onClick={() => onShow("findings")}>Open the findings</Button>
+          </Agent>
         )}
 
         {watch.status !== "off" && (
-          <Msg who="agent" live={watch.status === "checking"}>
-            {watch.status === "checking" ? "Setting up a Keenable Monitor on your topic." : `Watching your topic. ${watch.hits.length} new papers so far.`}
-            {watch.hits.length > 0 && <Button variant="link" className="ph-link" onClick={() => onShow("watch")}>See what is new →</Button>}
-          </Msg>
+          <Agent live={watch.status === "checking"} by="Keenable Monitor">
+            <p>{watch.status === "checking" ? "Setting up a monitor on your topic." : `Watching your topic. ${watch.hits.length} new ${watch.hits.length === 1 ? "paper" : "papers"} since the run.`}</p>
+            {watch.hits.length > 0 && <Button variant="link" className="ph-link" onClick={() => onShow("watch")}>See what is new</Button>}
+          </Agent>
         )}
 
         {project.failure && (
-          <Msg who="agent">
-            <p className="ph-fail">{project.failure.service} failed while {project.failure.stage}: {project.failure.message}</p>
-          </Msg>
+          <Agent>
+            <p className="ph-fail">
+              {project.failure.service} failed while {project.failure.stage}: {project.failure.message}
+            </p>
+          </Agent>
         )}
         <div ref={end} />
       </div>
 
+      <AttachmentChips files={files} onRemove={(i) => setFiles(files.filter((_, k) => k !== i))} />
       <form
         className="ph-composer"
         onSubmit={(e) => {
           e.preventDefault();
-          if (draft.trim().length >= 10) onAsk(draft.trim());
+          if (!busy && draft.trim().length >= 10) onAsk(draft.trim());
         }}
       >
+        <Connectors demo={demo} files={files} onFiles={setFiles} />
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Ask a new research question…"
+          placeholder={busy ? "You can ask a new question when this run ends" : "Ask a follow-up or a new question"}
+          aria-label="Research question"
+          aria-describedby="ph-hint"
+          disabled={busy && !!demo}
           rows={2}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
@@ -161,8 +213,9 @@ export function Chat({
             }
           }}
         />
-        <Button type="submit" size="icon-lg" aria-label="Ask" disabled={draft.trim().length < 10}><ArrowUpIcon /></Button>
+        <Button type="submit" size="icon-lg" aria-label="Ask" disabled={busy || draft.trim().length < 10}><ArrowUpIcon /></Button>
       </form>
+      <p id="ph-hint" className="ph-hint">{tooShort ? "Add a few more words so the agent knows what to look for." : " "}</p>
     </section>
   );
 }
