@@ -21,6 +21,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { driveConfigured, pickDriveFiles } from "@/lib/google-drive";
 
 /** Where a project can draw extra context from. None of these have an API endpoint yet:
  *  files stay in the browser, and connecting is simulated only in the demo. */
@@ -69,7 +70,22 @@ export function Connectors({
   const [connected, setConnected] = useState<Set<string>>(new Set());
   const input = useRef<HTMLInputElement>(null);
 
-  const connect = (id: string, name: string) => {
+  const connect = async (id: string, name: string) => {
+    if (id === "drive" && driveConfigured) {
+      try {
+        const picked = await pickDriveFiles();
+        if (picked.length) {
+          onFiles([...files, ...picked]);
+          setConnected((s) => new Set(s).add(id));
+          toast.success(
+            `Added ${picked.length} ${picked.length === 1 ? "file" : "files"} from Google Drive`,
+          );
+        }
+      } catch (error) {
+        toast.error("Google Drive did not open", { description: String(error) });
+      }
+      return;
+    }
     if (!demo) {
       toast("Connectors are not live yet", {
         description: `${name} needs an OAuth app and an API endpoint. Try it in the demo.`,
