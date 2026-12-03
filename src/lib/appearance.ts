@@ -8,8 +8,8 @@ export type Theme = "light" | "dark";
 export type Appearance = { skin: Skin; theme: Theme };
 
 // The inline script in index.html reads these same keys before first paint.
-const SKIN_KEY = "kit:skin";
-const THEME_KEY = "kit:theme";
+const SKIN_KEY = "ph:skin";
+const THEME_KEY = "ph:theme";
 
 const root = document.documentElement;
 const listeners = new Set<() => void>();

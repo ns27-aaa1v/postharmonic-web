@@ -28,7 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-dvh bg-page text-ink">
-      <title>{title ? `${title} · NS27 kit` : "NS27 kit"}</title>
+      <title>{title ? `${title} · postharmonic` : "postharmonic"}</title>
       <Sidebar onSearch={() => setSearching(true)} />
 
       <div className="flex min-w-0 flex-1 flex-col">

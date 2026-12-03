@@ -10,10 +10,10 @@
       (() => {
         const root = document.documentElement;
         const theme =
-          localStorage.getItem("kit:theme") ??
+          localStorage.getItem("ph:theme") ??
           (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
         root.classList.toggle("dark", theme === "dark");
-        root.dataset.skin = localStorage.getItem("kit:skin") ?? "quiet";
+        root.dataset.skin = localStorage.getItem("ph:skin") ?? "quiet";
       })();
     </script>
   </head>

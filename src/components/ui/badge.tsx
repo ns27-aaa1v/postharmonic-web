@@ -8,7 +8,7 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        // Kit patch: brand-edge, as on the default button.
+        // Local patch: brand-edge, as on the default button.
         default:
           "border-brand-edge bg-primary text-primary-foreground [a]:hover:bg-primary/80",
         secondary:
@@ -19,7 +19,7 @@ const badgeVariants = cva(
           "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",
-        // Kit patch: brand-ink, as on the link button.
+        // Local patch: brand-ink, as on the link button.
         link: "text-brand-ink underline-offset-4 hover:underline",
       },
     },

@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 2,
+  "title": "Design System: postharmonic",
+  "extensions": {
+    "colorMeta": {
+      "page": { "role": "neutral", "displayName": "Page", "canonical": "oklch(0.985 0.002 262)", "tonalRamp": ["oklch(0.21 0.012 262)", "oklch(0.4 0.012 262)", "oklch(0.5 0.01 262)", "oklch(0.885 0.005 262)", "oklch(0.925 0.004 262)", "oklch(0.955 0.004 262)", "oklch(0.965 0.003 262)", "oklch(0.985 0.002 262)"] },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "oklch(0.21 0.012 262)", "tonalRamp": ["oklch(0.21 0.012 262)", "oklch(0.3 0.012 262)", "oklch(0.4 0.012 262)", "oklch(0.5 0.01 262)", "oklch(0.62 0.01 262)", "oklch(0.75 0.008 262)", "oklch(0.885 0.005 262)", "oklch(0.95 0.004 262)"] },
+      "brand": { "role": "primary", "displayName": "Cobalt signal", "canonical": "oklch(0.52 0.2 262)", "tonalRamp": ["oklch(0.3 0.15 262)", "oklch(0.38 0.18 262)", "oklch(0.46 0.19 262)", "oklch(0.52 0.2 262)", "oklch(0.62 0.17 262)", "oklch(0.74 0.11 262)", "oklch(0.88 0.06 262)", "oklch(0.95 0.03 262)"] },
+      "green": { "role": "status", "displayName": "Pass green", "canonical": "oklch(0.52 0.15 150)", "tonalRamp": ["oklch(0.3 0.09 150)", "oklch(0.4 0.12 150)", "oklch(0.52 0.15 150)", "oklch(0.62 0.15 150)", "oklch(0.74 0.14 150)", "oklch(0.85 0.09 150)", "oklch(0.92 0.06 150)", "oklch(0.955 0.04 150)"] },
+      "orange": { "role": "status", "displayName": "Warn orange", "canonical": "oklch(0.55 0.16 52)", "tonalRamp": ["oklch(0.33 0.09 52)", "oklch(0.44 0.13 52)", "oklch(0.55 0.16 52)", "oklch(0.65 0.15 55)", "oklch(0.76 0.13 60)", "oklch(0.86 0.09 65)", "oklch(0.93 0.05 68)", "oklch(0.97 0.035 70)"] },
+      "red": { "role": "status", "displayName": "Fail red", "canonical": "oklch(0.55 0.2 25)", "tonalRamp": ["oklch(0.33 0.11 25)", "oklch(0.44 0.16 25)", "oklch(0.55 0.2 25)", "oklch(0.64 0.19 25)", "oklch(0.75 0.14 25)", "oklch(0.85 0.08 25)", "oklch(0.92 0.05 25)", "oklch(0.955 0.03 25)"] }
+    },
+    "typographyMeta": {
+      "title": { "displayName": "Title", "purpose": "Section title." },
+      "heading": { "displayName": "Heading", "purpose": "Empty and error state titles, section headings." },
+      "body": { "displayName": "Body", "purpose": "Default text. Tailwind text-sm is remapped to 13px." },
+      "label": { "displayName": "Label", "purpose": "Top bar title, segment labels, small table text." },
+      "caption": { "displayName": "Caption", "purpose": "Secondary line under a name." },
+      "mono": { "displayName": "Mono", "purpose": "Commands, commit hashes, code." }
+    },
+    "shadows": [
+      { "name": "shadow-hairline", "value": "0 0 0 1px var(--line)", "purpose": "Panels, wells, token strips." },
+      { "name": "shadow-btn", "value": "0 0 0 1px var(--line-strong), 0 1px 2px oklch(0.2 0.02 262 / 0.06)", "purpose": "Non-brand buttons, selected segment." },
+      { "name": "shadow-card", "value": "0 0 0 1px var(--line), 0 1px 2px oklch(0.2 0.02 262 / 0.04), 0 2px 6px oklch(0.2 0.02 262 / 0.03)", "purpose": "Cards." },
+      { "name": "shadow-raised", "value": "0 0 0 1px var(--line), 0 2px 10px oklch(0.2 0.02 262 / 0.05)", "purpose": "Menus and popovers." },
+      { "name": "shadow-overlay", "value": "0 0 0 1px var(--line), 0 2px 6px oklch(0.2 0.02 262 / 0.05), 0 12px 32px oklch(0.2 0.02 262 / 0.12)", "purpose": "Dialogs and the command menu." },
+      { "name": "shadow-inset-field", "value": "inset 0 1px 2px oklch(0.2 0.02 262 / 0.1)", "purpose": "Pressed or recessed fields." }
+    ],
+    "motion": [
+      { "name": "ease-out-strong", "value": "cubic-bezier(0.23, 1, 0.32, 1)", "purpose": "Sidebar highlight glide (200ms) and the re-ink wipe (520ms). Skin value." },
+      { "name": "ease-link", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Link and text transitions. Skin value." },
+      { "name": "re-ink", "value": "45deg clip-path wipe from top right, 520ms", "purpose": "The one signature effect: skin or theme change, via setAppearance." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-default",
+      "description": "The one brand-filled action per view.",
+      "html": "<button class=\"ds-btn\">Approve plan</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-control, 8px); background: var(--brand, oklch(0.52 0.2 262)); color: var(--on-brand, oklch(0.99 0 0)); font-size: 13px; font-weight: 500; cursor: pointer; transition: background 100ms; } .ds-btn:hover { background: color-mix(in oklch, var(--brand, oklch(0.52 0.2 262)) 80%, transparent); } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid var(--brand-ink, oklch(0.46 0.19 262)); outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action, such as Try again.",
+      "html": "<button class=\"ds-btn-outline\">Try again</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 10px; border: 1px solid var(--line, oklch(0.925 0.004 262)); border-radius: var(--radius-control, 8px); background: var(--page, oklch(0.985 0.002 262)); color: var(--ink, oklch(0.21 0.012 262)); font-size: 13px; font-weight: 500; cursor: pointer; } .ds-btn-outline:hover { background: var(--hover, oklch(0.955 0.004 262)); } .ds-btn-outline:active { transform: translateY(1px); } .ds-btn-outline:focus-visible { outline: 2px solid var(--brand-ink, oklch(0.46 0.19 262)); outline-offset: 2px; }"
+    },
+    {
+      "name": "Badge",
+      "kind": "chip",
+      "refersTo": "badge-default",
+      "description": "Outline variant for a neutral tag such as an experiment id.",
+      "html": "<span class=\"ds-badge\">E1</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border: 1px solid var(--line, oklch(0.925 0.004 262)); border-radius: var(--radius-pill, 9999px); color: var(--ink, oklch(0.21 0.012 262)); font-size: 12px; font-weight: 500; white-space: nowrap; }"
+    },
+    {
+      "name": "Search Trigger",
+      "kind": "input",
+      "refersTo": "sidebar",
+      "description": "Opens the command menu from the sidebar.",
+      "html": "<button class=\"ds-search\"><span>Search</span><kbd class=\"ds-kbd\">Ctrl K</kbd></button>",
+      "css": ".ds-search { display: flex; align-items: center; gap: 8px; width: 216px; height: 32px; padding: 0 10px; border: 0; border-radius: var(--radius-control, 8px); background: var(--inset, oklch(0.975 0.003 262)); box-shadow: 0 0 0 1px var(--line, oklch(0.925 0.004 262)); color: var(--ink-3, oklch(0.5 0.01 262)); font-size: 12.5px; cursor: pointer; transition: color 100ms; } .ds-search span { flex: 1; text-align: left; } .ds-search:hover { color: var(--ink-2, oklch(0.4 0.012 262)); } .ds-search:active { transform: translateY(1px); } .ds-search:focus-visible { outline: 2px solid var(--brand-ink, oklch(0.46 0.19 262)); outline-offset: 2px; } .ds-kbd { font-family: var(--font-mono, monospace); font-size: 11px; white-space: nowrap; }"
+    },
+    {
+      "name": "Nav Item",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Sidebar link. Active item is ink and medium weight; others are ink-2.",
+      "html": "<a class=\"ds-nav ds-nav-active\" href=\"#\">Projects</a><a class=\"ds-nav\" href=\"#\">Credits</a>",
+      "css": ".ds-nav { display: flex; align-items: center; padding: 6px 8px; border-radius: var(--radius-chip, 6px); color: var(--ink-2, oklch(0.4 0.012 262)); font-size: 13px; text-decoration: none; transition: background 100ms; } .ds-nav:hover { background: var(--hover, oklch(0.955 0.004 262)); } .ds-nav-active { color: var(--ink, oklch(0.21 0.012 262)); font-weight: 500; } .ds-nav:focus-visible { outline: 2px solid var(--brand-ink, oklch(0.46 0.19 262)); outline-offset: 2px; }"
+    },
+    {
+      "name": "Error State",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Red dot, title that says what failed, instruction, Try again.",
+      "html": "<div class=\"ds-err\" role=\"alert\"><h2><span class=\"ds-dot\"></span>Could not load the project</h2><p>The API did not answer. Start it, then try again.</p></div>",
+      "css": ".ds-err { max-width: 60ch; } .ds-err h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 500; color: var(--ink, oklch(0.21 0.012 262)); } .ds-dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--red, oklch(0.55 0.2 25)); } .ds-err p { margin: 6px 0 0; font-size: 13px; color: var(--ink-2, oklch(0.4 0.012 262)); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "One file re-inks everything.",
+    "overview": "Quiet is cool neutral ground, an ink ramp, hairline rings and one cobalt signal, set in Inter at 13px. It is dense and Linear-like on purpose, and it is the default. Enamel is a second skin that exists to prove the token mapping (midnight blue, porcelain, a yellow primary, tight corners, keylines instead of soft shadows). Expect the product's own skin to replace it.",
+    "keyCharacteristics": [
+      "Three values carry a Quiet screen: ground, ink and one signal.",
+      "Depth comes from 1px rings, not from large shadows.",
+      "Numbers are tabular and right-aligned. A bar's length is the quantity it shows.",
+      "A pressed control moves down 1px. A disabled control loses its hue (grayscale) as well as its strength.",
+      "Fonts are self-hosted. The app works offline."
+    ],
+    "rules": [
+      { "name": "The Fill-Is-Not-Text Rule", "body": "brand is a fill. brand-ink is the same signal as text. Never write text-primary or text-brand: in Enamel light, brand is yellow and the text disappears.", "section": "colors" },
+      { "name": "The Tokens-Only Rule", "body": "A component names tokens and nothing else. A literal colour, a literal radius such as rounded-full, or a shadow value in a component is a hole in the mapping and will not follow the skin.", "section": "colors" },
+      { "name": "The One Signal Rule", "body": "One signal colour per screen. Status colours mark state only and are never decoration.", "section": "colors" }
+    ],
+    "dos": [
+      "Do use token utilities: bg-surface, text-ink-2, border-line, rounded-control, shadow-card, font-mono.",
+      "Do use text-brand-ink for signal-coloured text and bg-brand for signal fills.",
+      "Do build every screen's three states before its happy path is finished.",
+      "Do right-align numbers and set them in tabular-nums.",
+      "Do put a Skeleton in the shape of the content while it loads.",
+      "Do import icons from lucide-react."
+    ],
+    "donts": [
+      "Don't use text-primary, text-brand, a literal colour, rounded-full, or a hand-written shadow in a component.",
+      "Don't name a font family or a pixel radius in a component.",
+      "Don't blur a backdrop or add decorative shadows. Depth is a ring.",
+      "Don't add a second signature effect to a screen.",
+      "Don't edit a vendored primitive for a one-off look. Wrap it, or change the token.",
+      "Don't copy Quiet's values into a component to match it. Change the skin file instead."
+    ]
+  }
+}

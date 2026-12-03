@@ -43,7 +43,7 @@ export function CommandMenu({
       open={open}
       onOpenChange={onOpenChange}
       title="Command menu"
-      description="Go to a screen or change how the kit looks."
+      description="Go to a screen or change how the app looks."
       className="shadow-lg sm:max-w-md"
     >
       <Command>

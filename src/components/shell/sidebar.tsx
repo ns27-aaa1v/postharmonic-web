@@ -31,13 +31,15 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
     <aside className="hidden w-58 shrink-0 flex-col gap-3 bg-canvas p-2 shadow-[inset_-1px_0_0_var(--line)] md:flex">
       <div className="flex items-center gap-2.5 px-1.5 pt-1.5">
         <span className="flex size-7 items-center justify-center rounded-control bg-ink font-semibold text-[13px] text-page">
-          K
+          P
         </span>
         <span className="min-w-0">
           <span className="block truncate font-medium text-[13px] text-ink leading-tight">
-            NS27 kit
+            postharmonic
           </span>
-          <span className="block truncate text-[11px] text-ink-3 leading-tight">Starter kit</span>
+          <span className="block truncate text-[11px] text-ink-3 leading-tight">
+            Autonomous ML research
+          </span>
         </span>
       </div>
 

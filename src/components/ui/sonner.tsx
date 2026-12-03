@@ -3,7 +3,7 @@ import { useAppearance } from "@/lib/appearance"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  // Kit patch: the theme comes from the kit's appearance store, not next-themes.
+  // Local patch: the theme comes from the app's appearance store, not next-themes.
   const { theme } = useAppearance()
 
   return (
@@ -11,7 +11,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={theme}
       className="toaster group"
       icons={{
-        // Kit patch: each icon takes its status colour.
+        // Local patch: each icon takes its status colour.
         success: (
           <CircleCheckIcon className="size-4 text-green" />
         ),
