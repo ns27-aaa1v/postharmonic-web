@@ -136,7 +136,7 @@ export function RunView({ project, events }: { project: Project; events: RunEven
         <div className="relative flex flex-col divide-y divide-border">
           {bars.map((b) => {
             const metricText = b.status === "done" && b.value != null ? b.value.toFixed(3) : null;
-            const wide = (b.end - b.start) / axis >= 0.12;
+            const wide = (b.end - b.start) / axis >= 0.2;
             const flip = b.end / axis > 0.85;
             return (
               <div

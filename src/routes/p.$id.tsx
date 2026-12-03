@@ -25,7 +25,10 @@ function ProjectPage() {
     queryKey: ["project", id],
     queryFn: () => api.project(id),
     // poll while the project is moving, and for a while after so the monitor's hits arrive
-    refetchInterval: (q) => (q.state.data && !LIVE.has(q.state.data.status) && q.state.data.watch.status !== "checking" ? 10000 : 2000),
+    refetchInterval: (q) =>
+      q.state.data && !LIVE.has(q.state.data.status) && q.state.data.watch.status !== "checking"
+        ? 10000
+        : 2000,
   });
 
   const running = project.data?.run != null;

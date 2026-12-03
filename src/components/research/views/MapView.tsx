@@ -54,6 +54,8 @@ function markerSize(s: Source): number {
 
 /** Label placement away from the centre: sides when off-axis, above/below near the axis. */
 function labelClass(slot: Slot): string {
+  // nodes far out on the left or right label underneath, where there is room
+  if (Math.abs(slot.cos) > 0.85) return "top-full left-1/2 mt-1 -translate-x-1/2 text-center";
   if (Math.abs(slot.cos) < 0.3) {
     return slot.sin < 0
       ? "bottom-full left-1/2 mb-1 -translate-x-1/2 text-center"
@@ -66,12 +68,20 @@ function labelClass(slot: Slot): string {
 
 /** Side labels shrink to the room left between the node and the panel edge. */
 function labelMaxWidth(slot: Slot): number {
-  if (Math.abs(slot.cos) < 0.3) return 120;
+  if (Math.abs(slot.cos) < 0.3 || Math.abs(slot.cos) > 0.85) return 120;
   const room = slot.cos > 0 ? W - slot.x : slot.x;
   return Math.max(72, Math.min(120, room - 14));
 }
 
 const pct = (v: number, total: number) => `${(v / total) * 100}%`;
+
+/** A node label short enough to sit beside a marker: "LoRA Learns", "Character-level". */
+function nodeLabel(s: Source): string {
+  const name = shortName(s);
+  if (name.length <= 14) return name;
+  const two = name.split(" ").slice(0, 2).join(" ");
+  return two.length <= 14 ? two : name.split(" ")[0];
+}
 
 function Marker({ size, full, ghost }: { size: number; full?: boolean; ghost?: boolean }) {
   const cls = ghost
@@ -242,13 +252,13 @@ export function MapView({
                   <Marker size={markerSize(s)} full={s.read_depth === "full"} />
                   <span
                     style={{ maxWidth: labelMaxWidth(slot) }}
-                    className={`pointer-events-none absolute line-clamp-2 text-balance rounded-md px-1.5 py-0.5 text-xs leading-tight ${labelClass(slot)} ${
+                    className={`pointer-events-none absolute w-max line-clamp-2 text-balance rounded-md px-1.5 py-0.5 text-xs leading-tight ${labelClass(slot)} ${
                       selected
                         ? "bg-brand-tint font-medium text-foreground"
                         : "text-muted-foreground"
                     }`}
                   >
-                    <span className="font-mono tabular-nums">{s.id}</span> {shortName(s)}
+                    <span className="font-mono tabular-nums">{s.id}</span> {nodeLabel(s)}
                   </span>
                 </button>
               );
@@ -314,6 +324,7 @@ export function MapView({
                 <Button
                   variant="outline"
                   size="sm"
+                  nativeButton={false}
                   render={<a href={sel.url} target="_blank" rel="noreferrer" />}
                 >
                   Open paper

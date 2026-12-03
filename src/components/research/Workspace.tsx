@@ -45,7 +45,7 @@ export function Workspace(props: {
 
   const run = project.run;
   return (
-    <div className="ph-mono grid h-full min-h-[600px] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-background text-foreground md:grid-cols-[minmax(340px,400px)_minmax(0,1fr)]">
+    <div className="ph-mono dark grid h-full min-h-[600px] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-background text-foreground md:grid-cols-[minmax(340px,400px)_minmax(0,1fr)]">
       <header className="col-span-full flex h-12 min-w-0 items-center gap-4 border-b border-border px-4">
         <span className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight">
           <Mark className="size-4 text-brand-ink" />

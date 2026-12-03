@@ -1,25 +1,50 @@
 /*
- * The research workspace. Neutral surfaces from the active skin, one colour layer:
- * a violet signal (selection, the active stage, chart marks, links) and the skin's
- * green / orange / red for status only. Buttons stay ink, as in the Quiet skin.
+ * The research workspace: black, white and the postharmonic red. Neutral surfaces come
+ * from the skin (the workspace forces its dark side); the one signal colour is the brand
+ * red (selection, the active stage, chart marks, links); the skin's green / orange carry
+ * status. Buttons stay ink (white on black).
  */
 .ph-mono {
+  /* the shadcn aliases, resolved again here so they follow the values below */
+  --background: var(--page);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --secondary: var(--field);
+  --secondary-foreground: var(--ink);
+  --muted: var(--hover);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--hover);
+  --accent-foreground: var(--ink);
+  --border: var(--line);
+  --input: var(--line-strong);
   --primary: var(--ink);
   --primary-foreground: var(--page);
-  --brand: oklch(0.55 0.21 285);
-  --brand-ink: oklch(0.5 0.2 285);
-  --brand-tint: oklch(0.55 0.21 285 / 0.1);
+  --brand: oklch(0.6 0.22 18); /* #ee2b47 */
+  --brand-ink: oklch(0.55 0.21 20); /* #c81f3a, text on light */
+  --brand-tint: oklch(0.6 0.22 18 / 0.1);
   --on-brand: oklch(0.99 0 0);
-  --ring: oklch(0.55 0.21 285 / 0.55);
+  --ring: oklch(0.6 0.22 18 / 0.55);
   --graph-accent: var(--brand-ink);
   --chart-1: var(--brand);
-  --chart-2: oklch(0.55 0.21 285 / 0.45);
+  --chart-2: oklch(0.6 0.22 18 / 0.45);
   --chart-3: var(--ink-3);
 }
-.dark .ph-mono {
-  --brand: oklch(0.68 0.18 285);
-  --brand-ink: oklch(0.78 0.13 285);
-  --brand-tint: oklch(0.68 0.18 285 / 0.16);
-  --ring: oklch(0.68 0.18 285 / 0.6);
-  --chart-2: oklch(0.68 0.18 285 / 0.4);
+.dark .ph-mono,
+.ph-mono.dark {
+  --page: oklch(0.13 0 0);
+  --canvas: oklch(0.13 0 0);
+  --surface: oklch(0.17 0 0);
+  --hover: oklch(0.21 0 0);
+  --inset: oklch(0.15 0 0);
+  --field: oklch(0.17 0 0);
+  --line: oklch(1 0 0 / 0.09);
+  --line-strong: oklch(1 0 0 / 0.16);
+  --brand: oklch(0.64 0.22 18);
+  --brand-ink: oklch(0.72 0.17 15); /* #ff6b80, red text on black */
+  --brand-tint: oklch(0.64 0.22 18 / 0.16);
+  --ring: oklch(0.64 0.22 18 / 0.6);
+  --chart-2: oklch(0.64 0.22 18 / 0.4);
 }
