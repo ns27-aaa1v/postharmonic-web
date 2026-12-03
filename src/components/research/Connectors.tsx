@@ -10,7 +10,7 @@ import {
   UploadIcon,
   XIcon,
 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,10 +58,13 @@ export function Connectors({
   demo,
   files,
   onFiles,
+  trigger,
 }: {
   demo?: boolean;
   files: Attachment[];
   onFiles: (f: Attachment[]) => void;
+  /** Another opener than the composer's plus button, e.g. the Connectors item in the rail. */
+  trigger?: { render: ReactElement; children: ReactNode };
 }) {
   const [connected, setConnected] = useState<Set<string>>(new Set());
   const input = useRef<HTMLInputElement>(null);
@@ -80,11 +83,15 @@ export function Connectors({
   return (
     <Dialog>
       <DialogTrigger
-        render={<Button type="button" variant="ghost" size="icon" aria-label="Add context" />}
+        render={
+          trigger?.render ?? (
+            <Button type="button" variant="ghost" size="icon" aria-label="Add context" />
+          )
+        }
       >
-        <PlusIcon />
+        {trigger ? trigger.children : <PlusIcon />}
       </DialogTrigger>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="ph-mono dark sm:max-w-lg! [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle>Add context to this question</DialogTitle>
           <DialogDescription>

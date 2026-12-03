@@ -1,8 +1,15 @@
+import type { ReactNode } from "react";
+import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
+import { ChartContainer } from "@/components/ui/chart";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import type { Project, RunEvent } from "@/lib/research/types";
 
 const LOG_ROWS = 10;
+const LOSS_RE = /loss\s+([\d.]+)/i;
+const ACC_RE = /accuracy\s+([\d.]+)/i;
+const EXP_RE = /\b(E\d+)\b/;
+const CHART_MARGIN = { top: 8, right: 8, bottom: 0, left: 0 };
 
 type Status = "pending" | "running" | "done" | "failed";
 
@@ -34,6 +41,36 @@ function metricOf(e: RunEvent): number | null {
   if (typeof e.value === "number") return e.value;
   const m = e.message.match(/(\d+\.\d+)\s*$/);
   return m ? Number(m[1]) : null;
+}
+
+/** A chart card: quiet title on the left, a live mono value on the right. */
+function ChartCard({
+  title,
+  value,
+  children,
+}: {
+  title: string;
+  value?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+        <span>{title}</span>
+        {value && <span className="font-mono tabular-nums text-foreground">{value}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Waiting({ text }: { text: string }) {
+  return (
+    <div className="flex h-[160px] items-center justify-center gap-2 text-xs text-muted-foreground">
+      <Spinner className="size-3" />
+      {text}
+    </div>
+  );
 }
 
 /* ── run: one timeline of the experiments, then the agent log and jobs ── */
@@ -95,6 +132,33 @@ export function RunView({ project, events }: { project: Project; events: RunEven
     run.gpu_budget_seconds > 0 ? Math.min(1, run.gpu_seconds / run.gpu_budget_seconds) : 0;
   const tail = events.slice(-LOG_ROWS);
 
+  // Live series, built from the events in order. Each loss point is tagged
+  // with its experiment; the latest experiment is the one drawn in brand.
+  const lossPts: { t: number; loss: number; exp: string }[] = [];
+  for (const e of events) {
+    const m = LOSS_RE.exec(e.message);
+    const loss = m ? Number(m[1]) : Number.NaN;
+    if (!Number.isFinite(loss)) continue;
+    lossPts.push({
+      t: at(e.ts),
+      loss,
+      exp: e.experiment_id ?? e.message.match(EXP_RE)?.[1] ?? "run",
+    });
+  }
+  const lossExps = [...new Set(lossPts.map((p) => p.exp))];
+  const activeExp = lossPts.at(-1)?.exp;
+  const lossRows = lossPts.map((p) => ({ t: p.t, [p.exp]: p.loss }));
+  const lossNow = lossPts.at(-1)?.loss;
+
+  const accPts = events.flatMap((e) => {
+    if (e.type !== "metric") return [];
+    const value = typeof e.value === "number" ? e.value : Number(ACC_RE.exec(e.message)?.[1]);
+    return Number.isFinite(value) ? [{ t: at(e.ts), value }] : [];
+  });
+  const accVals = accPts.map((p) => p.value);
+  const accRows = accPts.map((p) => ({ t: p.t, acc: p.value }));
+  const accNow = accPts.at(-1)?.value;
+
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -107,11 +171,113 @@ export function RunView({ project, events }: { project: Project; events: RunEven
           </span>
           <div className="h-1.5 w-[120px] overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-brand"
+              className="h-full rounded-full bg-brand transition-[width] duration-500 ease-out motion-reduce:transition-none"
               style={{ width: `${gpuFraction * 100}%` }}
             />
           </div>
         </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Training loss" value={lossNow?.toFixed(3)}>
+          {lossPts.length < 1 ? (
+            <Waiting text="Waiting for the first loss…" />
+          ) : (
+            <ChartContainer config={{}} className="aspect-auto h-[160px] w-full">
+              <LineChart data={lossRows} margin={CHART_MARGIN}>
+                <CartesianGrid vertical={false} stroke="var(--line)" />
+                <XAxis
+                  type="number"
+                  dataKey="t"
+                  domain={[0, axis]}
+                  tickFormatter={fmt}
+                  tickCount={4}
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={6}
+                />
+                <YAxis
+                  domain={[0, "auto"]}
+                  tickFormatter={(v: number) => v.toFixed(2)}
+                  tickLine={false}
+                  axisLine={false}
+                  width={40}
+                />
+                {lossExps.map((exp) => {
+                  const c = exp === activeExp ? "var(--brand)" : "var(--ink-3)";
+                  return (
+                    <Line
+                      key={exp}
+                      dataKey={exp}
+                      stroke={c}
+                      strokeWidth={1.5}
+                      connectNulls
+                      dot={{ r: 2.5, fill: c, strokeWidth: 0 }}
+                      isAnimationActive={false}
+                    />
+                  );
+                })}
+              </LineChart>
+            </ChartContainer>
+          )}
+        </ChartCard>
+
+        <ChartCard title="Accuracy so far" value={accNow != null ? accNow.toFixed(3) : undefined}>
+          {accPts.length === 0 ? (
+            <Waiting text="Waiting for the first accuracy…" />
+          ) : (
+            <ChartContainer config={{}} className="aspect-auto h-[160px] w-full">
+              <LineChart data={accRows} margin={CHART_MARGIN}>
+                <CartesianGrid vertical={false} stroke="var(--line)" />
+                <XAxis
+                  type="number"
+                  dataKey="t"
+                  domain={[0, axis]}
+                  tickFormatter={fmt}
+                  tickCount={4}
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={6}
+                />
+                <YAxis
+                  domain={[0, 1]}
+                  ticks={[0, 0.25, 0.5, 0.75, 1]}
+                  tickFormatter={(v: number) => (v === 0 || v === 1 ? String(v) : v.toFixed(2))}
+                  tickLine={false}
+                  axisLine={false}
+                  width={40}
+                />
+                <ReferenceLine y={accVals[0]} stroke="var(--ink-3)" strokeDasharray="4 4" />
+                <Line
+                  dataKey="acc"
+                  stroke="var(--ink-2)"
+                  strokeWidth={1.5}
+                  isAnimationActive={false}
+                  dot={(d: { cx?: number; cy?: number; index?: number }) =>
+                    d.index === accRows.length - 1 ? (
+                      <circle
+                        key={`newest-${accRows.length}`}
+                        cx={d.cx}
+                        cy={d.cy}
+                        r={4.5}
+                        fill="var(--brand)"
+                        className="animate-in fade-in zoom-in-50 duration-300 ease-out fill-mode-both motion-reduce:animate-none"
+                      />
+                    ) : (
+                      <circle
+                        key={`point-${d.index}`}
+                        cx={d.cx}
+                        cy={d.cy}
+                        r={2}
+                        fill="var(--ink-2)"
+                      />
+                    )
+                  }
+                />
+              </LineChart>
+            </ChartContainer>
+          )}
+        </ChartCard>
       </div>
 
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
@@ -134,14 +300,15 @@ export function RunView({ project, events }: { project: Project; events: RunEven
         </div>
 
         <div className="relative flex flex-col divide-y divide-border">
-          {bars.map((b) => {
+          {bars.map((b, i) => {
             const metricText = b.status === "done" && b.value != null ? b.value.toFixed(3) : null;
             const wide = (b.end - b.start) / axis >= 0.2;
             const flip = b.end / axis > 0.85;
             return (
               <div
                 key={b.id}
-                className="grid grid-cols-[180px_minmax(0,1fr)] items-center gap-4 py-2"
+                style={{ animationDelay: `${Math.min(i * 60, 400)}ms` }}
+                className="grid grid-cols-[180px_minmax(0,1fr)] items-center gap-4 py-2 animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out fill-mode-both motion-reduce:animate-none"
               >
                 <p className="truncate text-sm">
                   <span className="mr-2 font-mono text-xs text-muted-foreground">{b.id}</span>
@@ -154,10 +321,10 @@ export function RunView({ project, events }: { project: Project; events: RunEven
                     <div
                       className={
                         b.status === "done"
-                          ? "absolute inset-y-0 rounded-md bg-brand"
+                          ? "absolute inset-y-0 rounded-md bg-brand transition-[left,width,background-color] duration-500 ease-out motion-reduce:transition-none"
                           : b.status === "running"
-                            ? "absolute inset-y-0 rounded-md bg-brand/50 animate-pulse motion-reduce:animate-none"
-                            : "absolute inset-y-0 rounded-md bg-red"
+                            ? "absolute inset-y-0 rounded-md bg-brand/50 animate-pulse motion-reduce:animate-none transition-[left,width,background-color] duration-500 ease-out motion-reduce:transition-none"
+                            : "absolute inset-y-0 rounded-md bg-red transition-[left,width,background-color] duration-500 ease-out motion-reduce:transition-none"
                       }
                       style={{
                         left: pos(b.start),
@@ -165,7 +332,7 @@ export function RunView({ project, events }: { project: Project; events: RunEven
                       }}
                     >
                       {metricText != null && wide && (
-                        <span className="flex h-full items-center justify-end px-2 font-mono text-xs tabular-nums text-[var(--on-brand)]">
+                        <span className="flex h-full items-center justify-end px-2 font-mono text-xs tabular-nums text-[var(--on-brand)] animate-in fade-in zoom-in-95 duration-300 ease-out fill-mode-both motion-reduce:animate-none">
                           {metricText}
                         </span>
                       )}
@@ -173,7 +340,7 @@ export function RunView({ project, events }: { project: Project; events: RunEven
                   )}
                   {metricText != null && !wide && (
                     <span
-                      className={`absolute inset-y-0 flex items-center font-mono text-xs tabular-nums text-muted-foreground ${flip ? "justify-end pr-1.5 text-right" : "pl-1.5"}`}
+                      className={`absolute inset-y-0 flex items-center font-mono text-xs tabular-nums text-muted-foreground animate-in fade-in zoom-in-95 duration-300 ease-out fill-mode-both motion-reduce:animate-none ${flip ? "justify-end pr-1.5 text-right" : "pl-1.5"}`}
                       style={
                         flip ? { right: `${(1 - b.start / axis) * 100}%` } : { left: pos(b.end) }
                       }
@@ -188,7 +355,7 @@ export function RunView({ project, events }: { project: Project; events: RunEven
           {live && (
             <div
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 w-px bg-brand-ink"
+              className="pointer-events-none absolute inset-y-0 w-px bg-brand-ink transition-[left] duration-300 ease-linear motion-reduce:transition-none"
               style={{ left: `calc(196px + (100% - 196px) * ${now / axis})` }}
             />
           )}
@@ -221,7 +388,10 @@ export function RunView({ project, events }: { project: Project; events: RunEven
         </div>
         <div className="flex flex-col gap-1.5 p-4">
           {tail.map((e) => (
-            <div key={e.seq} className="grid grid-cols-[56px_minmax(0,1fr)] gap-3">
+            <div
+              key={e.seq}
+              className="grid grid-cols-[56px_minmax(0,1fr)] gap-3 animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out fill-mode-both motion-reduce:animate-none"
+            >
               <span className="font-mono text-xs tabular-nums text-muted-foreground">
                 {fmt(at(e.ts))}
               </span>
@@ -245,7 +415,7 @@ export function RunView({ project, events }: { project: Project; events: RunEven
             {jobs.map((j) => (
               <div
                 key={j.job_id}
-                className="grid grid-cols-[3.5rem_minmax(0,1fr)_4.5rem_6rem] items-center gap-4 px-4 py-2.5 text-xs"
+                className="grid grid-cols-[3.5rem_minmax(0,1fr)_4.5rem_6rem] items-center gap-4 px-4 py-2.5 text-xs transition-[transform,background-color] duration-150 ease-out hover:bg-muted/50 hover:scale-[1.01] motion-reduce:transition-none motion-reduce:hover:scale-100"
               >
                 <span className="font-mono text-muted-foreground">{j.job_id}</span>
                 <span className="truncate font-mono text-foreground">{j.command}</span>

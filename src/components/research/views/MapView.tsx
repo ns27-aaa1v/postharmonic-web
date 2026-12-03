@@ -55,7 +55,6 @@ function markerSize(s: Source): number {
 /** Label placement away from the centre: sides when off-axis, above/below near the axis. */
 function labelClass(slot: Slot): string {
   // nodes far out on the left or right label underneath, where there is room
-  if (Math.abs(slot.cos) > 0.85) return "top-full left-1/2 mt-1 -translate-x-1/2 text-center";
   if (Math.abs(slot.cos) < 0.3) {
     return slot.sin < 0
       ? "bottom-full left-1/2 mb-1 -translate-x-1/2 text-center"
@@ -68,9 +67,9 @@ function labelClass(slot: Slot): string {
 
 /** Side labels shrink to the room left between the node and the panel edge. */
 function labelMaxWidth(slot: Slot): number {
-  if (Math.abs(slot.cos) < 0.3 || Math.abs(slot.cos) > 0.85) return 120;
+  if (Math.abs(slot.cos) < 0.3) return 120;
   const room = slot.cos > 0 ? W - slot.x : slot.x;
-  return Math.max(72, Math.min(120, room - 14));
+  return Math.max(110, Math.min(140, room - 14));
 }
 
 const pct = (v: number, total: number) => `${(v / total) * 100}%`;
@@ -83,14 +82,32 @@ function nodeLabel(s: Source): string {
   return two.length <= 14 ? two : name.split(" ")[0];
 }
 
-function Marker({ size, full, ghost }: { size: number; full?: boolean; ghost?: boolean }) {
+/** Entrance delay for the nth source to mount: 60ms steps, capped at 400ms. */
+const staggerDelay = (i: number) => `${Math.min(i * 60, 400)}ms`;
+
+function Marker({
+  size,
+  full,
+  ghost,
+  className = "",
+  delay,
+}: {
+  size: number;
+  full?: boolean;
+  ghost?: boolean;
+  className?: string;
+  delay?: string;
+}) {
   const cls = ghost
     ? "border border-dashed border-[var(--line-strong)]"
     : full
       ? "bg-brand"
       : "border-2 border-brand bg-card";
   return (
-    <span className={`block shrink-0 rounded-full ${cls}`} style={{ width: size, height: size }} />
+    <span
+      className={`block shrink-0 rounded-full ${cls} ${className}`}
+      style={{ width: size, height: size, animationDelay: delay }}
+    />
   );
 }
 
@@ -105,7 +122,8 @@ function RelevanceBar({ value }: { value: number }) {
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed ten segments
           key={i}
-          className={`h-3 w-1.5 rounded-sm ${i < value ? "bg-brand" : "bg-muted"}`}
+          className={`h-3 w-1.5 rounded-sm animate-in fade-in animation-duration-300 fill-mode-backwards motion-reduce:animate-none ${i < value ? "bg-brand" : "bg-muted"}`}
+          style={{ animationDelay: `${i * 30}ms` }}
         />
       ))}
     </div>
@@ -172,7 +190,6 @@ export function MapView({
     ...outer.map((s, i) => ({ s, slot: outerSlots[i] })),
   ];
   const ghostSlots = outerSlots.slice(outer.length);
-  const selSlot = placed.find((p) => p.s.id === sel?.id)?.slot;
 
   return (
     <div className="flex flex-col gap-8">
@@ -185,7 +202,7 @@ export function MapView({
             </div>
           )}
 
-          <div className="relative mx-auto aspect-[4/3] w-full max-w-[613px]">
+          <div className="relative mx-auto aspect-[4/3] w-[min(100%,max(440px,calc((100dvh-16rem)*4/3)))]">
             <svg
               viewBox={`0 0 ${W} ${H}`}
               className="absolute inset-0 size-full"
@@ -206,39 +223,34 @@ export function MapView({
                   vectorEffect="non-scaling-stroke"
                 />
               ))}
-              {placed
-                .filter((p) => p.s.id !== sel?.id)
-                .map(({ s, slot }) => (
+              {placed.map(({ s, slot }, i) => {
+                const selected = sel?.id === s.id;
+                return (
                   <line
                     key={s.id}
                     x1={CX}
                     y1={CY}
                     x2={slot.x}
                     y2={slot.y}
-                    stroke="var(--line-strong)"
-                    strokeWidth={1}
+                    className="animate-in fade-in animation-duration-300 ease-out fill-mode-backwards transition-[stroke] duration-200 motion-reduce:animate-none motion-reduce:transition-none"
+                    style={{
+                      stroke: selected ? "var(--brand)" : "var(--line-strong)",
+                      animationDelay: staggerDelay(i),
+                    }}
+                    strokeWidth={selected ? 1.5 : 1}
                     vectorEffect="non-scaling-stroke"
                   />
-                ))}
-              {selSlot && (
-                <line
-                  x1={CX}
-                  y1={CY}
-                  x2={selSlot.x}
-                  y2={selSlot.y}
-                  stroke="var(--brand)"
-                  strokeWidth={1.5}
-                  vectorEffect="non-scaling-stroke"
-                />
-              )}
+                );
+              })}
             </svg>
 
-            <div className="absolute top-1/2 left-1/2 z-10 max-w-[34%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-border bg-background px-3 py-1.5 text-center text-xs font-medium">
+            <div className="absolute top-1/2 left-1/2 z-10 max-w-[24%] line-clamp-2 -translate-x-1/2 -translate-y-1/2 animate-in fade-in zoom-in-95 animation-duration-300 ease-out fill-mode-backwards rounded-full border border-border bg-background px-3 py-1.5 text-center text-xs font-medium motion-reduce:animate-none">
               {shortQuestion(project.question)}
             </div>
 
-            {placed.map(({ s, slot }) => {
+            {placed.map(({ s, slot }, i) => {
               const selected = sel?.id === s.id;
+              const delay = staggerDelay(i);
               return (
                 <button
                   key={s.id}
@@ -246,16 +258,21 @@ export function MapView({
                   aria-pressed={selected}
                   aria-label={`${s.id} ${s.title}`}
                   onClick={() => onSelect(s.id)}
-                  className="absolute z-20 flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group absolute z-20 flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full outline-none transition-[left,top] duration-500 ease-out focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                   style={{ left: pct(slot.x, W), top: pct(slot.y, H) }}
                 >
-                  <Marker size={markerSize(s)} full={s.read_depth === "full"} />
+                  <Marker
+                    size={markerSize(s)}
+                    full={s.read_depth === "full"}
+                    delay={delay}
+                    className="animate-in fade-in zoom-in-50 animation-duration-300 ease-out fill-mode-backwards transition-[transform,scale] duration-150 hover:scale-110 active:scale-95 motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
+                  />
                   <span
-                    style={{ maxWidth: labelMaxWidth(slot) }}
-                    className={`pointer-events-none absolute w-max line-clamp-2 text-balance rounded-md px-1.5 py-0.5 text-xs leading-tight ${labelClass(slot)} ${
+                    style={{ maxWidth: labelMaxWidth(slot), animationDelay: delay }}
+                    className={`pointer-events-none absolute w-max line-clamp-2 text-balance animate-in fade-in slide-in-from-bottom-2 animation-duration-300 ease-out fill-mode-backwards transition-colors duration-150 motion-reduce:animate-none motion-reduce:transition-none rounded-md px-1.5 py-0.5 text-xs leading-tight ${labelClass(slot)} ${
                       selected
                         ? "bg-brand-tint font-medium text-foreground"
-                        : "text-muted-foreground"
+                        : "text-muted-foreground group-hover:text-foreground"
                     }`}
                   >
                     <span className="font-mono tabular-nums">{s.id}</span> {nodeLabel(s)}
@@ -276,7 +293,7 @@ export function MapView({
             ))}
           </div>
 
-          <div className="flex items-center justify-between gap-4 px-1 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-4 px-1 text-xs whitespace-nowrap text-muted-foreground">
             <div className="flex items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2.5 rounded-full bg-brand" />
@@ -295,7 +312,10 @@ export function MapView({
 
         <aside className="min-w-0 self-start">
           {sel ? (
-            <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 lg:sticky lg:top-0 self-start">
+            <div
+              key={sel.id}
+              className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 lg:sticky lg:top-0 self-start animate-in fade-in slide-in-from-bottom-2 animation-duration-300 ease-out fill-mode-backwards motion-reduce:animate-none"
+            >
               <p className="text-xs text-muted-foreground">Selected source</p>
               <div className="flex items-baseline gap-2 text-xs text-muted-foreground">
                 <span className="font-mono tabular-nums">{sel.id}</span>
@@ -326,6 +346,7 @@ export function MapView({
                   variant="outline"
                   size="sm"
                   nativeButton={false}
+                  className="transition-[transform,scale] duration-150 ease-out hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
                   render={<a href={sel.url} target="_blank" rel="noreferrer" />}
                 >
                   Open paper

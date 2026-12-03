@@ -21,7 +21,7 @@ export const shortName = (s: Source) =>
 
 function You({ children }: { children: ReactNode }) {
   return (
-    <div className="ml-auto w-fit max-w-[88%] rounded-2xl bg-muted px-4 py-2.5 text-sm leading-relaxed">
+    <div className="ml-auto w-fit max-w-[88%] rounded-2xl bg-muted px-4 py-2.5 text-sm leading-relaxed animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out fill-mode-backwards motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100">
       {children}
     </div>
   );
@@ -30,7 +30,7 @@ function You({ children }: { children: ReactNode }) {
 /** One agent turn: prose, and a quiet working line while it is live. */
 function Agent({ children, live }: { children: ReactNode; live?: boolean }) {
   return (
-    <div className="min-w-0 space-y-3 text-sm leading-relaxed">
+    <div className="min-w-0 space-y-3 text-sm leading-relaxed animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out fill-mode-backwards motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100">
       {children}
       {live && (
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -57,7 +57,7 @@ function Activity({
     <button
       type="button"
       onClick={onClick}
-      className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-left transition-colors hover:border-brand/40 hover:bg-brand-tint"
+      className="group flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-left transition-[transform,scale,background-color,border-color] duration-150 ease-out hover:scale-[1.02] active:scale-[0.98] animate-in fade-in slide-in-from-bottom-2 animation-duration-300 hover:border-brand/40 hover:bg-brand-tint motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
     >
       <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:bg-background group-hover:text-brand-ink [&_svg]:size-4">
         {icon}
@@ -117,7 +117,7 @@ export function Chat({
 
   return (
     <section
-      className="flex min-h-0 min-w-0 flex-col border-border md:border-r"
+      className="ph-chat-glow flex min-h-0 min-w-0 flex-col border-border md:border-r"
       aria-label="Conversation"
     >
       <div className="min-h-0 flex-1 space-y-7 overflow-y-auto px-5 pt-6 pb-10" aria-live="polite">
@@ -134,7 +134,7 @@ export function Chat({
           {status === "mapping" ? (
             <p>
               Searching the literature with Keenable and reading what comes back. {sources.length}{" "}
-              sources so far.
+              {sources.length === 1 ? "source" : "sources"} so far.
             </p>
           ) : sources.length === 0 ? (
             <p>I could not map this question: the search did not return any sources.</p>

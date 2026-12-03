@@ -6,7 +6,7 @@ export function SourceRef({ id, onOpen }: { id: string; onOpen: (id: string) => 
     <button
       type="button"
       onClick={() => onOpen(id)}
-      className="mx-0.5 inline-flex h-5 items-center rounded-sm border border-border px-1 align-baseline font-mono text-xs text-foreground transition-colors hover:border-brand/50 hover:bg-brand-tint focus-visible:outline-2 focus-visible:outline-ring"
+      className="mx-0.5 inline-flex h-5 items-center rounded-sm border border-border px-1 align-baseline font-mono text-xs text-foreground transition-[transform,scale,background-color,border-color] duration-150 ease-out hover:scale-105 active:scale-95 motion-reduce:transition-none motion-reduce:hover:scale-100 hover:border-brand/50 hover:bg-brand-tint focus-visible:outline-2 focus-visible:outline-ring"
       aria-label={`Open source ${id}`}
     >
       {id}

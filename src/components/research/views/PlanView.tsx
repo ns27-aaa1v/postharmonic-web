@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SourceRef, stripRefs } from "@/components/research/cite";
 import { eur } from "@/components/research/Workspace";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,12 @@ import type { Plan, PlannedExperiment, Project } from "@/lib/research/types";
 import { cn } from "@/lib/utils";
 
 type Curve = { key: string; d: string; hyp: string | null };
+
+const ENTER =
+  "animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out fill-mode-backwards motion-reduce:animate-none";
+const FADE =
+  "animate-in fade-in duration-300 ease-out fill-mode-backwards motion-reduce:animate-none";
+const enterDelay = (ms: number) => ({ animationDelay: `${Math.min(ms, 400)}ms` });
 
 const refsOf = (text: string) => [...new Set([...text.matchAll(/\[(S\d+)\]/g)].map((m) => m[1]))];
 
@@ -28,35 +34,39 @@ function HypothesisCard({
   onOpen,
   cardRef,
   onActive,
+  enterMs,
 }: {
   h: { id: string; text: string };
   active: boolean;
   onOpen: (id: string) => void;
   cardRef?: (el: HTMLDivElement | null) => void;
   onActive?: (on: boolean) => void;
+  enterMs: number;
 }) {
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus only highlights the hypothesis path
-    <div
-      ref={cardRef}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard focus highlights the path
-      tabIndex={0}
-      onMouseEnter={() => onActive?.(true)}
-      onMouseLeave={() => onActive?.(false)}
-      onFocus={() => onActive?.(true)}
-      onBlur={() => onActive?.(false)}
-      className={cn(
-        "rounded-lg border bg-card p-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-        active ? "border-brand" : "border-border",
-      )}
-    >
-      <p className="text-sm">
-        <span className="mr-2 rounded bg-brand-tint px-1.5 font-mono text-xs text-brand-ink">
-          {h.id}
-        </span>
-        {stripRefs(h.text)}
-      </p>
-      <Refs text={h.text} onOpen={onOpen} />
+    <div className={ENTER} style={enterDelay(enterMs)}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover/focus only highlights the hypothesis path */}
+      <div
+        ref={cardRef}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard focus highlights the path
+        tabIndex={0}
+        onMouseEnter={() => onActive?.(true)}
+        onMouseLeave={() => onActive?.(false)}
+        onFocus={() => onActive?.(true)}
+        onBlur={() => onActive?.(false)}
+        className={cn(
+          "rounded-lg border bg-card p-3 outline-none transition-[transform,scale,background-color,border-color,color] duration-150 ease-out hover:scale-[1.02] active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100",
+          active ? "border-brand" : "border-border",
+        )}
+      >
+        <p className="text-sm">
+          <span className="mr-2 rounded bg-brand-tint px-1.5 font-mono text-xs text-brand-ink">
+            {h.id}
+          </span>
+          {stripRefs(h.text)}
+        </p>
+        <Refs text={h.text} onOpen={onOpen} />
+      </div>
     </div>
   );
 }
@@ -66,29 +76,40 @@ function ExperimentCard({
   share,
   active,
   cardRef,
+  enterMs,
 }: {
   e: PlannedExperiment;
   share: number;
   active: boolean;
   cardRef?: (el: HTMLDivElement | null) => void;
+  enterMs: number;
 }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   return (
-    <div
-      ref={cardRef}
-      className={cn(
-        "rounded-lg border bg-card px-3 pt-2.5 pb-2.5 transition-colors",
-        active ? "border-brand" : "border-border",
-      )}
-    >
-      <p className="text-sm font-medium">
-        <span className="mr-2 font-mono text-xs font-normal text-muted-foreground">{e.id}</span>
-        {e.title}
-      </p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        {e.measures} · <span className="tabular-nums">{e.est_gpu_minutes}</span> GPU min
-      </p>
-      <div className="mt-2 h-1 rounded-full bg-muted">
-        <div className="h-1 rounded-full bg-brand" style={{ width: `${share * 100}%` }} />
+    <div className={ENTER} style={enterDelay(enterMs)}>
+      <div
+        ref={cardRef}
+        className={cn(
+          "rounded-lg border bg-card px-3 pt-2.5 pb-2.5 transition-[transform,scale,background-color,border-color,color] duration-150 ease-out hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100",
+          active ? "border-brand" : "border-border",
+        )}
+      >
+        <p className="text-sm font-medium">
+          <span className="mr-2 font-mono text-xs font-normal text-muted-foreground">{e.id}</span>
+          {e.title}
+        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {e.measures} · <span className="tabular-nums">{e.est_gpu_minutes}</span> GPU min
+        </p>
+        <div className="mt-2 h-1 rounded-full bg-muted">
+          <div
+            className="h-1 rounded-full bg-brand transition-[width] duration-700 ease-out motion-reduce:transition-none"
+            style={{ width: `${(mounted ? share : 0) * 100}%` }}
+          />
+        </div>
       </div>
     </div>
   );
@@ -149,11 +170,16 @@ function PlanFlow({
 
   const share = (e: PlannedExperiment) => (totalGpu ? e.est_gpu_minutes / totalGpu : 0);
   const dim = (id: string) => hover === id;
+  // experiments stagger down the column: 160ms + 60ms per experiment in plan order
+  const expEnter = (e: PlannedExperiment) => 160 + plan.experiments.indexOf(e) * 60;
 
   return (
     <div className="flex flex-col gap-3">
       {/* wide: grid of cards with curves behind */}
-      <div ref={box} className="relative hidden lg:block">
+      <div
+        ref={box}
+        className="ph-dots relative hidden rounded-xl border border-border p-6 lg:block"
+      >
         <svg
           className="pointer-events-none absolute inset-0 h-full w-full"
           aria-hidden="true"
@@ -166,6 +192,7 @@ function PlanFlow({
               fill="none"
               strokeWidth={1.5}
               vectorEffect="non-scaling-stroke"
+              className="transition-colors duration-200 ease-out motion-reduce:transition-none"
               stroke={
                 c.hyp && dim(c.hyp) && !c.key.startsWith("q-")
                   ? "var(--brand)"
@@ -177,7 +204,10 @@ function PlanFlow({
         <div className="relative grid grid-cols-[180px_1fr_1fr] gap-x-16 gap-y-5">
           <div
             ref={setEl("q")}
-            className="col-start-1 row-span-full self-center rounded-lg border border-border bg-card p-3"
+            className={cn(
+              "col-start-1 row-span-full self-center rounded-lg border border-border bg-card p-3",
+              ENTER,
+            )}
             style={{ gridRow: `1 / span ${plan.hypotheses.length}` }}
           >
             <p className="text-xs text-muted-foreground">Question</p>
@@ -194,6 +224,7 @@ function PlanFlow({
                     onOpen={onOpenSource}
                     cardRef={setEl(h.id)}
                     onActive={(on) => setHover(on ? h.id : null)}
+                    enterMs={i * 80}
                   />
                 </div>
                 <div
@@ -207,6 +238,7 @@ function PlanFlow({
                       share={share(e)}
                       active={dim(h.id)}
                       cardRef={setEl(e.id)}
+                      enterMs={expEnter(e)}
                     />
                   ))}
                 </div>
@@ -218,26 +250,32 @@ function PlanFlow({
 
       {/* narrow: vertical stack with a gutter line */}
       <div className="flex flex-col gap-4 lg:hidden">
-        <div className="rounded-lg border border-border bg-card p-3">
+        <div className={cn("rounded-lg border border-border bg-card p-3", ENTER)}>
           <p className="text-xs text-muted-foreground">Question</p>
           <p className="mt-1 line-clamp-4 text-sm">{project.question}</p>
         </div>
-        {plan.hypotheses.map((h) => (
+        {plan.hypotheses.map((h, i) => (
           <div key={h.id} className="flex flex-col gap-2">
-            <HypothesisCard h={h} active={false} onOpen={onOpenSource} />
+            <HypothesisCard h={h} active={false} onOpen={onOpenSource} enterMs={i * 80} />
             <div className="relative flex flex-col gap-2 pl-6">
               <div className="absolute top-0 bottom-0 left-2 w-px bg-border" aria-hidden="true" />
               {plan.experiments
                 .filter((e) => e.hypothesis_id === h.id)
                 .map((e) => (
-                  <ExperimentCard key={e.id} e={e} share={share(e)} active={false} />
+                  <ExperimentCard
+                    key={e.id}
+                    e={e}
+                    share={share(e)}
+                    active={false}
+                    enterMs={expEnter(e)}
+                  />
                 ))}
             </div>
           </div>
         ))}
       </div>
 
-      <p className="text-xs text-muted-foreground">
+      <p className={cn("text-xs text-muted-foreground", FADE)}>
         {plan.experiments.length} experiments · <span className="tabular-nums">{totalGpu}</span> GPU
         min planned
       </p>
@@ -274,7 +312,7 @@ export function PlanView({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-start justify-between gap-8">
-        <div className="min-w-0">
+        <div className={cn("min-w-0", FADE)}>
           <p className="text-2xl font-semibold tabular-nums">{eur(plan.est_credits)}</p>
           <p className="text-xs text-muted-foreground">
             {plan.est_credits} credits estimated
@@ -286,7 +324,12 @@ export function PlanView({
           </p>
         </div>
         {canApprove && onApprove && (
-          <Button size="lg" className="shrink-0" disabled={approving} onClick={onApprove}>
+          <Button
+            size="lg"
+            className="shrink-0 transition-[transform,scale] duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+            disabled={approving}
+            onClick={onApprove}
+          >
             {approving ? "Starting the run…" : `Approve and run · ${eur(plan.est_credits)}`}
           </Button>
         )}

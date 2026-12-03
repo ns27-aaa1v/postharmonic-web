@@ -73,7 +73,7 @@ export function Canvas({
   };
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-col" aria-label="Live view">
+    <section className="ph-drift flex min-h-0 min-w-0 flex-col" aria-label="Live view">
       <div
         ref={rail}
         role="tablist"
@@ -105,7 +105,7 @@ export function Canvas({
                   if (e.key === "ArrowRight") move(t, 1);
                   if (e.key === "ArrowLeft") move(t, -1);
                 }}
-                className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm transition-colors disabled:cursor-default disabled:opacity-40 ${
+                className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm transition-[transform,scale,background-color,color] duration-150 ease-out hover:scale-[1.02] active:scale-[0.98] disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 disabled:cursor-default disabled:opacity-40 ${
                   selected
                     ? "bg-muted font-medium text-foreground"
                     : "text-muted-foreground hover:text-foreground"

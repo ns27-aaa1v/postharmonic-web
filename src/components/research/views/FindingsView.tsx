@@ -1,5 +1,5 @@
 import { ArrowRightIcon, CheckIcon, CircleDashedIcon, XIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/chart";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import type { Project, Verdict } from "@/lib/research/types";
+import { cn } from "@/lib/utils";
 
 const VERDICT: Record<Verdict, { label: string; cls: string; Icon: typeof CheckIcon }> = {
   supported: { label: "Supported", cls: "bg-green-tint text-green", Icon: CheckIcon },
@@ -35,6 +36,14 @@ const VERDICT: Record<Verdict, { label: string; cls: string; Icon: typeof CheckI
 const config = { value: { label: "Accuracy", color: "var(--chart-1)" } } satisfies ChartConfig;
 
 const signed = (n: number) => `${n >= 0 ? "+" : "-"}${Math.abs(n).toFixed(3)}`;
+
+const FADE =
+  "animate-in fade-in duration-300 ease-out fill-mode-backwards motion-reduce:animate-none";
+const ENTER =
+  "animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out fill-mode-backwards motion-reduce:animate-none";
+const enterDelay = (ms: number) => ({ animationDelay: `${Math.min(ms, 400)}ms` });
+const PRESS =
+  "transition-[transform,scale,background-color,border-color,color] duration-150 ease-out hover:scale-[1.02] active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100";
 
 type Row = { id: string; title: string; value: number; delta: number | null };
 
@@ -61,6 +70,22 @@ function Tick({
         </text>
       )}
     </g>
+  );
+}
+
+/* credits split: the bar grows from 0 to its value once it mounts */
+function CreditsSplit({ pct }: { pct: number }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  return (
+    <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+      <div
+        className="h-full bg-brand transition-[width] duration-700 ease-out motion-reduce:transition-none"
+        style={{ width: `${mounted ? pct : 0}%` }}
+      />
+    </div>
   );
 }
 
@@ -117,47 +142,59 @@ export function FindingsView({
   return (
     <div className="flex flex-col gap-8">
       <div className="grid gap-3 sm:grid-cols-2">
-        {f.hypotheses.map((h) => {
+        {f.hypotheses.map((h, i) => {
           const v = VERDICT[h.verdict];
           const text = plan?.hypotheses.find((x) => x.id === h.id)?.text;
           return (
-            <div
-              key={h.id}
-              className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4"
-            >
-              <div className="flex items-center gap-2">
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${v.cls}`}
-                >
-                  <v.Icon className="size-3" />
-                  {v.label}
-                </span>
-                <span className="font-mono text-xs text-muted-foreground">{h.id}</span>
+            <div key={h.id} className={cn("flex", ENTER)} style={enterDelay(i * 60)}>
+              <div
+                className={cn(
+                  "flex flex-1 flex-col gap-2 rounded-xl border border-border bg-card p-4",
+                  PRESS,
+                )}
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${v.cls}`}
+                  >
+                    <v.Icon className="size-3" />
+                    {v.label}
+                  </span>
+                  <span className="font-mono text-xs text-muted-foreground">{h.id}</span>
+                </div>
+                {text && <p className="text-sm font-medium">{text}</p>}
+                <p className="text-sm text-muted-foreground">
+                  <Cited text={h.evidence} onOpen={onOpenSource} />
+                </p>
               </div>
-              {text && <p className="text-sm font-medium">{text}</p>}
-              <p className="text-sm text-muted-foreground">
-                <Cited text={h.evidence} onOpen={onOpenSource} />
-              </p>
             </div>
           );
         })}
       </div>
 
       {bars.length > 0 && (
-        <div className="rounded-xl border bg-card p-4">
+        <div className={cn("rounded-xl border bg-card p-4", FADE)}>
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <h2 className="text-sm text-muted-foreground">Accuracy on held-out rows</h2>
               {base && best && best.delta != null && (
                 <>
-                  <p className="mt-1 flex items-baseline gap-2 text-3xl font-semibold tracking-tight tabular-nums">
+                  <p
+                    className={cn(
+                      "mt-1 flex items-baseline gap-2 text-3xl font-semibold tracking-tight tabular-nums",
+                      FADE,
+                    )}
+                  >
                     <span className="text-muted-foreground">{base.value.toFixed(3)}</span>
                     <ArrowRightIcon
                       className="size-5 self-center text-muted-foreground"
                       aria-label="to"
                     />
                     {best.value.toFixed(3)}
-                    <span className="rounded-full bg-green-tint px-2 py-0.5 text-sm font-medium text-green">
+                    <span
+                      className="rounded-full bg-green-tint px-2 py-0.5 text-sm font-medium text-green animate-in fade-in zoom-in-95 duration-300 ease-out fill-mode-backwards motion-reduce:animate-none"
+                      style={enterDelay(200)}
+                    >
                       {signed(best.delta)}
                     </span>
                   </p>
@@ -246,9 +283,7 @@ export function FindingsView({
       {run && (
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <span className="text-xs text-muted-foreground">Credits · CREEM</span>
-          <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
-            <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
-          </div>
+          <CreditsSplit pct={pct} />
           {charged == null ? (
             <span className="text-xs text-muted-foreground">Charging when the run ends</span>
           ) : (
@@ -269,8 +304,12 @@ export function FindingsView({
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3">
-          {paragraphs(f.report_md).map((para) => (
-            <p key={para.slice(0, 40)} className="max-w-prose text-sm leading-relaxed">
+          {paragraphs(f.report_md).map((para, i) => (
+            <p
+              key={para.slice(0, 40)}
+              className={cn("max-w-prose text-sm leading-relaxed", FADE)}
+              style={enterDelay(i * 60)}
+            >
               <Cited text={para} onOpen={onOpenSource} />
             </p>
           ))}
@@ -283,10 +322,13 @@ export function FindingsView({
                 key={d}
                 variant="outline"
                 size="sm"
-                className="h-auto justify-start gap-2 py-1.5 text-left whitespace-normal"
+                className={cn(
+                  "group h-auto justify-start gap-2 py-1.5 text-left whitespace-normal",
+                  PRESS,
+                )}
                 onClick={() => onAsk(stripRefs(d))}
               >
-                <ArrowRightIcon className="size-3.5 shrink-0" />
+                <ArrowRightIcon className="size-3.5 shrink-0 transition-[transform,scale] duration-150 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" />
                 {stripRefs(d)}
               </Button>
             ))}
