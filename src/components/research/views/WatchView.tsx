@@ -46,7 +46,7 @@ function Radar({ hits, onPick }: { hits: WatchHit[]; onPick: (id: string) => voi
   const fractions = recencyFractions(hits);
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[420px] rounded-full border border-border bg-card">
+    <div className="relative mx-auto aspect-square w-full max-w-[min(480px,calc(100dvh-15rem))] rounded-full border border-border bg-card">
       <svg
         viewBox="0 0 200 200"
         className="absolute inset-0 size-full"
@@ -110,7 +110,7 @@ function Radar({ hits, onPick }: { hits: WatchHit[]; onPick: (id: string) => voi
 
       {hits.map((h, i) => {
         const monitor = h.found_by === "monitor";
-        const r = 22 + 18 * fractions[i];
+        const r = 20 + 14 * fractions[i];
         const theta = ((angleFor(h.id) - 90) * Math.PI) / 180;
         const x = 50 + r * Math.cos(theta);
         const y = 50 + r * Math.sin(theta);

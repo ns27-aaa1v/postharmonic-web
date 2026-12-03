@@ -202,9 +202,10 @@ export function MapView({
             </div>
           )}
 
-          <div className="relative mx-auto aspect-[4/3] w-[min(100%,max(440px,calc((100dvh-16rem)*4/3)))]">
+          <div className="relative h-[max(460px,calc(100dvh-15rem))] w-full">
             <svg
               viewBox={`0 0 ${W} ${H}`}
+              preserveAspectRatio="none"
               className="absolute inset-0 size-full"
               role="img"
               aria-label="Evidence map: sources arranged around the research question"
