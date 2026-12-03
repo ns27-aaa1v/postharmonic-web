@@ -23,6 +23,28 @@ This repo is public, so every component must come from a licence that allows red
 
 React Bits is not used: it is MIT with Commons Clause, which forbids redistributing its components.
 
+## Visual feedback with Agentation (development only)
+
+[Agentation](https://www.agentation.com/) lets you click elements in the running app, annotate them, and hand the annotations (selectors, source paths, component tree) to Claude Code.
+
+```sh
+pnpm add -D agentation
+claude mcp add agentation -- npx -y agentation-mcp server   # then restart Claude Code
+npx agentation-mcp doctor                                    # checks the MCP setup
+```
+
+Mount it only in development, through a dynamic import so the production bundle never contains it:
+
+```tsx
+const Agentation = import.meta.env.DEV
+  ? lazy(() => import("agentation").then((m) => ({ default: m.Agentation })))
+  : null;
+// in the root layout:
+{Agentation && <Suspense><Agentation endpoint="http://localhost:4747" /></Suspense>}
+```
+
+After `pnpm build`, `grep -ri agentation dist/` must print nothing. Agentation is licensed under PolyForm Shield 1.0.0, not MIT. Using it as a development tool is fine, but it must not ship in the app.
+
 ## Rules for every screen
 
 - Each screen has loading, empty and error states.
