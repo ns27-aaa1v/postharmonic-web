@@ -207,58 +207,82 @@ export function WatchView({ project, onAsk }: { project: Project; onAsk: (q: str
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
           <Radar hits={w.hits} onPick={pick} />
 
-          <ul className="flex flex-col gap-3">
-            {w.hits.map((h, i) => {
-              const monitor = h.found_by === "monitor";
-              const Icon = monitor ? SparklesIcon : SearchIcon;
-              const date = dateLabel(h.published_at);
-              return (
-                <li
-                  key={h.id}
-                  ref={(el) => {
-                    cardRefs.current[h.id] = el;
-                  }}
-                  style={{ animationDelay: `${Math.min(i * 60, 400)}ms` }}
-                  className={`group flex gap-4 rounded-xl border border-border bg-card p-4 animate-in fade-in slide-in-from-bottom-2 animation-duration-300 ease-out fill-mode-both transition-[transform,background-color,border-color] duration-150 hover:scale-[1.02] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:scale-100 ${
-                    flash === h.id ? "ring-1 ring-brand/50" : ""
-                  }`}
-                >
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand-ink transition-transform duration-150 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
-                    <Icon className="size-4" aria-hidden />
-                  </div>
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <a
-                      href={h.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sm font-medium hover:underline"
-                    >
-                      {h.title}
-                    </a>
-                    <p className="text-sm text-muted-foreground">{h.relevance_note}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {monitor
-                        ? "New paper · found by the monitor"
-                        : "Recent paper · found by search"}
-                      {date ? ` · ${date}` : ""}
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0 self-start transition-transform duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
-                    onClick={() =>
-                      onAsk(
-                        `Follow up on "${h.title}": ${h.relevance_note}`.slice(0, MAX_FOLLOW_UP),
-                      )
-                    }
+          <div className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-3">
+              {w.hits.map((h, i) => {
+                const monitor = h.found_by === "monitor";
+                const Icon = monitor ? SparklesIcon : SearchIcon;
+                const date = dateLabel(h.published_at);
+                return (
+                  <li
+                    key={h.id}
+                    ref={(el) => {
+                      cardRefs.current[h.id] = el;
+                    }}
+                    style={{ animationDelay: `${Math.min(i * 60, 400)}ms` }}
+                    className={`group flex gap-4 rounded-xl border border-border bg-card p-4 animate-in fade-in slide-in-from-bottom-2 animation-duration-300 ease-out fill-mode-both transition-[transform,background-color,border-color] duration-150 hover:scale-[1.02] motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:scale-100 ${
+                      flash === h.id ? "ring-1 ring-brand/50" : ""
+                    }`}
                   >
-                    Start follow-up
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand-ink transition-transform duration-150 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100">
+                      <Icon className="size-4" aria-hidden />
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <a
+                        href={h.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm font-medium hover:underline"
+                      >
+                        {h.title}
+                      </a>
+                      <p className="text-sm text-muted-foreground">{h.relevance_note}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {monitor
+                          ? "New paper · found by the monitor"
+                          : "Recent paper · found by search"}
+                        {date ? ` · ${date}` : ""}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0 self-start transition-transform duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
+                      onClick={() =>
+                        onAsk(
+                          `Follow up on "${h.title}": ${h.relevance_note}`.slice(0, MAX_FOLLOW_UP),
+                        )
+                      }
+                    >
+                      Start follow-up
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+            <section className="rounded-xl border border-border bg-card p-4 animate-in fade-in slide-in-from-bottom-2 animation-duration-300 fill-mode-backwards motion-reduce:animate-none">
+              <h3 className="text-xs text-muted-foreground">What the monitor watches</h3>
+              <p className="mt-1.5 text-sm text-balance">{project.question}</p>
+              <dl className="mt-4 grid grid-cols-2 gap-3">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Found by the monitor</dt>
+                  <dd className="font-mono text-lg tabular-nums">
+                    {w.hits.filter((h) => h.found_by === "monitor").length}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Found by search</dt>
+                  <dd className="font-mono text-lg tabular-nums">
+                    {w.hits.filter((h) => h.found_by === "search").length}
+                  </dd>
+                </div>
+              </dl>
+              <p className="mt-3 text-xs text-muted-foreground text-pretty">
+                New work that bears on your result appears here with a follow-up you can start in
+                one click.
+              </p>
+            </section>
+          </div>
         </div>
       )}
     </div>
