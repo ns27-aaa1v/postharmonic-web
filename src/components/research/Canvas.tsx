@@ -1,17 +1,20 @@
 import { Fragment, useRef } from "react";
+import type { Event as ApiEvent, Project as ApiProject } from "@/client";
 import type { Project, RunEvent } from "@/lib/research/types";
 import { FindingsView } from "./views/FindingsView";
+import { GraphSection } from "./views/GraphView";
 import { MapView } from "./views/MapView";
 import { PlanView } from "./views/PlanView";
 import { RunView } from "./views/RunView";
 import { WatchView } from "./views/WatchView";
 
-export const TABS = ["map", "plan", "run", "findings", "watch"] as const;
+export const TABS = ["map", "plan", "run", "graph", "findings", "watch"] as const;
 export type Tab = (typeof TABS)[number];
 const LABEL: Record<Tab, string> = {
   map: "Map",
   plan: "Plan",
   run: "Run",
+  graph: "Graph",
   findings: "Findings",
   watch: "Watch",
 };
@@ -32,6 +35,7 @@ function stageStates(p: Project): Record<Tab, StageState> {
     map: mapDone ? "done" : p.status === "mapping" ? "live" : "next",
     plan: p.plan ? "done" : p.status === "planning" ? "live" : "next",
     run: p.run?.status === "done" ? "done" : p.run ? "live" : "next",
+    graph: p.run?.status === "done" ? "done" : p.run ? "live" : "next",
     findings: p.findings ? "done" : "next",
     watch: p.watch.status === "active" ? "done" : p.watch.status === "checking" ? "live" : "next",
   };
@@ -150,6 +154,14 @@ export function Canvas({
             />
           )}
           {tab === "run" && <RunView project={project} events={events} />}
+          {tab === "graph" && (
+            // The workspace's hand-written types mirror the API's JSON; the graph view takes the
+            // generated ones.
+            <GraphSection
+              project={project as unknown as ApiProject}
+              events={events as unknown as ApiEvent[]}
+            />
+          )}
           {tab === "findings" && (
             <FindingsView project={project} onOpenSource={onOpenSource} onAsk={onAsk} />
           )}
