@@ -2,6 +2,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { SearchIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Kbd } from "@/components/ui/kbd";
+import { Mark } from "./logo";
 import { COMMAND_SHORTCUT, NAV } from "./nav";
 
 export function Sidebar({ onSearch }: { onSearch: () => void }) {
@@ -30,8 +31,8 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
   return (
     <aside className="hidden w-58 shrink-0 flex-col gap-3 bg-canvas p-2 shadow-[inset_-1px_0_0_var(--line)] md:flex">
       <div className="flex items-center gap-2.5 px-1.5 pt-1.5">
-        <span className="flex size-7 items-center justify-center rounded-control bg-ink font-semibold text-[13px] text-page">
-          P
+        <span className="flex size-7 items-center justify-center rounded-control bg-ink text-page">
+          <Mark className="size-5" />
         </span>
         <span className="min-w-0">
           <span className="block truncate font-medium text-[13px] text-ink leading-tight">

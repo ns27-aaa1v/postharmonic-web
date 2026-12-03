@@ -1,0 +1,39 @@
+import type { Project, RunEvent, Shortfall } from "./types";
+
+export class ApiError extends Error {
+  status: number;
+  body: unknown;
+  constructor(status: number, body: unknown) {
+    super(`API ${status}`);
+    this.status = status;
+    this.body = body;
+  }
+}
+
+async function json<T>(res: Response): Promise<T> {
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, body);
+  return body as T;
+}
+
+const post = (url: string, body?: unknown) =>
+  fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+export const api = {
+  create: (question: string) => post("/api/projects", { question }).then((r) => json<Project>(r)),
+  project: (id: string) => fetch(`/api/projects/${id}`).then((r) => json<Project>(r)),
+  events: (id: string, after: number) =>
+    fetch(`/api/projects/${id}/events?after=${after}`).then((r) => json<RunEvent[]>(r)),
+  /** Resolves to the project, or to the shortfall when credits are short (402). */
+  approve: async (id: string): Promise<Project | { shortfall: Shortfall }> => {
+    const res = await post(`/api/projects/${id}/approve`);
+    if (res.status === 402) return { shortfall: (await res.json()) as Shortfall };
+    return json<Project>(res);
+  },
+  checkout: (pack: string, project_id: string) =>
+    post("/api/credits/checkout", { pack, project_id }).then((r) => json<{ checkout_url: string }>(r)),
+};
