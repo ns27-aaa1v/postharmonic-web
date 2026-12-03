@@ -96,6 +96,9 @@ export function Workspace(props: {
         onSelect={setSelectedId}
         onOpenSource={openSource}
         onAsk={props.onAsk}
+        onApprove={props.onApprove}
+        approving={props.approving}
+        canApprove={project.status === "planned" && !props.shortfall}
       />
     </div>
   );

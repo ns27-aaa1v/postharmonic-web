@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Cited, stripRefs } from "@/components/research/cite";
+import { Cited, paragraphs, stripRefs } from "@/components/research/cite";
 import { eur } from "@/components/research/Workspace";
 import { Button } from "@/components/ui/button";
 import {
@@ -268,9 +268,13 @@ export function FindingsView({
       )}
 
       <div className="flex flex-col gap-4">
-        <p className="max-w-prose text-sm leading-relaxed">
-          <Cited text={f.report_md} onOpen={onOpenSource} />
-        </p>
+        <div className="flex flex-col gap-3">
+          {paragraphs(f.report_md).map((para) => (
+            <p key={para.slice(0, 40)} className="max-w-prose text-sm leading-relaxed">
+              <Cited text={para} onOpen={onOpenSource} />
+            </p>
+          ))}
+        </div>
         {f.next_directions.length > 0 && (
           <div className="flex flex-col items-start gap-2">
             <span className="text-xs text-muted-foreground">Next</span>

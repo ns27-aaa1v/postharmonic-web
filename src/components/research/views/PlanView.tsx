@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { SourceRef, stripRefs } from "@/components/research/cite";
 import { eur } from "@/components/research/Workspace";
+import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import type { Plan, PlannedExperiment, Project } from "@/lib/research/types";
 import { cn } from "@/lib/utils";
@@ -247,9 +248,15 @@ function PlanFlow({
 export function PlanView({
   project,
   onOpenSource,
+  onApprove,
+  approving,
+  canApprove,
 }: {
   project: Project;
   onOpenSource: (id: string) => void;
+  onApprove?: () => void;
+  approving?: boolean;
+  canApprove?: boolean;
 }) {
   const plan = project.plan;
   if (!plan)
@@ -267,15 +274,22 @@ export function PlanView({
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-start justify-between gap-8">
-        <div className="shrink-0">
+        <div className="min-w-0">
           <p className="text-2xl font-semibold tabular-nums">{eur(plan.est_credits)}</p>
           <p className="text-xs text-muted-foreground">
             {plan.est_credits} credits estimated
             {held ? ` · up to ${plan.reserve_credits} held` : ""} · at most{" "}
             {Math.floor(plan.limits.gpu_budget_seconds / 60)} GPU min
           </p>
+          <p className="mt-2 line-clamp-2 max-w-prose text-sm text-muted-foreground">
+            {plan.intent}
+          </p>
         </div>
-        <p className="line-clamp-2 max-w-sm text-sm text-muted-foreground">{plan.intent}</p>
+        {canApprove && onApprove && (
+          <Button size="lg" className="shrink-0" disabled={approving} onClick={onApprove}>
+            {approving ? "Starting the run…" : `Approve and run · ${eur(plan.est_credits)}`}
+          </Button>
+        )}
       </div>
       <PlanFlow project={project} plan={plan} totalGpu={totalGpu} onOpenSource={onOpenSource} />
     </div>

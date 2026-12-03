@@ -185,7 +185,7 @@ export function MapView({
             </div>
           )}
 
-          <div className="relative mx-auto aspect-[4/3] w-full max-h-[440px] max-w-[587px]">
+          <div className="relative mx-auto aspect-[4/3] w-full max-w-[613px]">
             <svg
               viewBox={`0 0 ${W} ${H}`}
               className="absolute inset-0 size-full"
@@ -276,7 +276,7 @@ export function MapView({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-4 px-1 text-xs text-muted-foreground">
             <div className="flex items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2.5 rounded-full bg-brand" />
@@ -295,7 +295,8 @@ export function MapView({
 
         <aside className="min-w-0 self-start">
           {sel ? (
-            <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+            <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 lg:sticky lg:top-0 self-start">
+              <p className="text-xs text-muted-foreground">Selected source</p>
               <div className="flex items-baseline gap-2 text-xs text-muted-foreground">
                 <span className="font-mono tabular-nums">{sel.id}</span>
                 <span className="truncate">{hostOf(sel.url)}</span>

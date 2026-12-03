@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { Project, RunEvent, Shortfall, Source } from "@/lib/research/types";
 import { type Attachment, AttachmentChips, Connectors } from "./Connectors";
+import { paragraphs, stripRefs } from "./cite";
 
 const eur = (credits: number) => `€${(credits / 10).toFixed(2)}`;
 /** "LoRA: Low-Rank Adaptation…" → "LoRA"; long titles keep their first three words. */
@@ -105,7 +106,9 @@ export function Chat({
   const full = sources.filter((x) => x.read_depth === "full").length;
   const finished = run?.experiments.filter((e) => e.status === "done").length ?? 0;
   const count = (v: string) => findings?.hypotheses.filter((h) => h.verdict === v).length ?? 0;
-  const headline = findings?.report_md.split(/(?<=\.)\s/)[0];
+  const headline = findings
+    ? stripRefs(paragraphs(findings.report_md)[0] ?? "").split(/(?<=\.)\s/)[0]
+    : undefined;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: these are the triggers for following new messages
   useEffect(() => {
@@ -133,6 +136,8 @@ export function Chat({
               Searching the literature with Keenable and reading what comes back. {sources.length}{" "}
               sources so far.
             </p>
+          ) : sources.length === 0 ? (
+            <p>I could not map this question: the search did not return any sources.</p>
           ) : (
             <>
               <p>

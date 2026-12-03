@@ -46,6 +46,9 @@ export function Canvas({
   onSelect,
   onOpenSource,
   onAsk,
+  onApprove,
+  approving,
+  canApprove,
 }: {
   project: Project;
   events: RunEvent[];
@@ -55,6 +58,9 @@ export function Canvas({
   onSelect: (id: string) => void;
   onOpenSource: (id: string) => void;
   onAsk: (q: string) => void;
+  onApprove?: () => void;
+  approving?: boolean;
+  canApprove?: boolean;
 }) {
   const states = stageStates(project);
   const open = (t: Tab) => t === "map" || states[t] !== "next";
@@ -134,7 +140,15 @@ export function Canvas({
           {tab === "map" && (
             <MapView project={project} selectedId={selectedId} onSelect={onSelect} />
           )}
-          {tab === "plan" && <PlanView project={project} onOpenSource={onOpenSource} />}
+          {tab === "plan" && (
+            <PlanView
+              project={project}
+              onOpenSource={onOpenSource}
+              onApprove={onApprove}
+              approving={approving}
+              canApprove={canApprove}
+            />
+          )}
           {tab === "run" && <RunView project={project} events={events} />}
           {tab === "findings" && (
             <FindingsView project={project} onOpenSource={onOpenSource} onAsk={onAsk} />
