@@ -47,6 +47,8 @@ After `pnpm build`, `grep -ri agentation dist/` must print nothing. Agentation i
 
 ## Rules for every screen
 
+What each screen shows, and which two are the showpieces, is in [`docs/screens.md`](docs/screens.md).
+
 - Each screen has loading, empty and error states.
 - Components use design tokens only, never literal colours, radii or shadows.
 - Icons come only from `lucide-react`.
