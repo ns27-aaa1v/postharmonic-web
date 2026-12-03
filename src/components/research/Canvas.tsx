@@ -134,7 +134,7 @@ export function Canvas({
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel" aria-label={LABEL[tab]}>
         <div
-          className="mx-auto w-full max-w-5xl p-6 duration-200 animate-in fade-in motion-reduce:animate-none"
+          className="mx-auto w-full max-w-6xl p-6 xl:p-8 duration-200 animate-in fade-in motion-reduce:animate-none"
           key={tab}
         >
           {tab === "map" && (

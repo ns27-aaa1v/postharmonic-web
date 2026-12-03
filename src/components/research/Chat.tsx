@@ -226,7 +226,7 @@ export function Chat({
                 count("supported") && `${count("supported")} supported`,
                 count("inconclusive") && `${count("inconclusive")} inconclusive`,
                 count("refuted") && `${count("refuted")} refuted`,
-                run.credits_charged != null && `${eur(run.credits_charged)} via CREEM`,
+                run.credits_charged != null && `${eur(run.credits_charged)} charged`,
               ]
                 .filter(Boolean)
                 .join(" · ")}
