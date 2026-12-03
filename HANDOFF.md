@@ -15,7 +15,7 @@ Written by Claude for Abhinav (web lane) so the work can continue in a fresh ses
 | Main app (chat + live canvas) | `postharmonic-web`, branch `feat/research-ui` | Pushed; not merged into `main` |
 | Landing / pitch slideshow | `ns27-aaa1v/postharmonic-landing` (private), live at https://postharmonic-landing.vercel.app | Pushed; redeploy after changes |
 | Pitch plan, Quadrillion research, outreach list and prompt | `postharmonic/docs/pitch/2026-12-03-pitch-and-validation.md` | **Local only, not committed** (backend repo; commit on a branch if wanted) |
-| Critique report (Impeccable, 21/40, 32 findings) | `postharmonic-web/.impeccable/critique/` | Committed on the branch |
+| Critique report (Impeccable, 21/40, 32 findings) | `postharmonic-web/docs/critique-2026-12-03.md` (Impeccable's own copy in `.impeccable/critique/` is gitignored) | Committed on the branch |
 | Old landing page attempt | `git stash list` in `postharmonic-web` ("old landing page, superseded…") | Superseded; can be dropped |
 
 Run the app: `cd postharmonic-web && pnpm install && pnpm dev`, then open http://localhost:5173/demo (scripted run, no API needed) or http://localhost:5173/ (ask screen; creates a real project through `/api`, proxied to `localhost:8000`).
@@ -40,7 +40,7 @@ Run the app: `cd postharmonic-web && pnpm install && pnpm dev`, then open http:/
    - Run: "Claude Code in a Boat VM · jobs on a Verda H100", units on numbers, elapsed timestamps "+0:14" (F19), status text on lanes. Props: `RunView({ project, events })`.
    - Watch: real "Start follow-up" button calling `onAsk` (F9), fix the 14 px headline specificity bug (F17), "Keenable Monitor" label.
    - Accessibility: no white text on plain `#ee2b47` at small sizes (use `--ph-red-deep`), no labels under 11 px.
-   The full table is in `.impeccable/critique/2026-12-03T12-32-37Z__src-components-research-workspace-tsx.md`.
+   The full table is in `docs/critique-2026-12-03.md`. Already fixed in the chat pass: F1, F2, F5, F10, F13 (chat), F16, F18, F20, F24 (tabs), F25, F26, F29, F31/F32 (chat).
 3. **Connectors for real:** Drive needs a Google OAuth client ID and API key (`VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_API_KEY`) and the Picker; nothing on the API takes files or connector data yet. Today they are simulated in the demo and say "not live yet" elsewhere.
 4. **Test `/p/<id>` against the real API** (only the demo has been exercised), including the 402 → CREEM checkout path.
 5. **Design-system conflict:** the teammate's `DESIGN.md` asks for a quiet, light, Inter look with no blur; this workspace is deliberately bold at the user's request. Tell the team before merging, and either add a "research" skin to `DESIGN.md` or keep it scoped to the research routes.
