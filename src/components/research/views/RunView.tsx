@@ -1,8 +1,13 @@
+import { useQuery } from "@tanstack/react-query";
+import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
+import { BrandMark, EventWhat } from "@/components/research/brand";
+import { Button } from "@/components/ui/button";
 import { ChartContainer } from "@/components/ui/chart";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
+import { api } from "@/lib/research/api";
 import type { Project, RunEvent } from "@/lib/research/types";
 
 const LOG_ROWS = 10;
@@ -76,6 +81,12 @@ function Waiting({ text }: { text: string }) {
 /* ── run: one timeline of the experiments, then the agent log and jobs ── */
 export function RunView({ project, events }: { project: Project; events: RunEvent[] }) {
   const run = project.run;
+  const desktop = useQuery({
+    queryKey: ["desktop", project.id],
+    queryFn: () => api.desktop(project.id),
+    enabled: !!run,
+    retry: false,
+  });
   if (!run)
     return (
       <Empty>
@@ -95,6 +106,7 @@ export function RunView({ project, events }: { project: Project; events: RunEven
   const now = events.length ? at(events[events.length - 1].ts) : 0;
   const plans = Object.fromEntries((project.plan?.experiments ?? []).map((p) => [p.id, p]));
   const jobs = project.findings?.provenance?.jobs ?? [];
+  const media = (project.findings?.media ?? []).filter((m) => /\.(mp4|webm)$/i.test(m.name));
 
   // Place each experiment from its events. Without a start event, it goes
   // after the previous one, sized by its planned GPU minutes.
@@ -162,10 +174,25 @@ export function RunView({ project, events }: { project: Project; events: RunEven
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          Claude Code in a Boat VM · jobs on a Verda H100
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          <BrandMark brand="claude" />
+          Claude Code in a
+          <BrandMark brand="boat" />
+          Boat VM · jobs on a
+          <BrandMark brand="verda" />
+          Verda H100
         </p>
         <div className="flex items-center gap-3 text-xs tabular-nums">
+          {desktop.data?.url && (
+            <Button
+              variant="outline"
+              size="sm"
+              render={<a href={desktop.data.url} target="_blank" rel="noreferrer" />}
+            >
+              Open desktop
+              <ExternalLinkIcon />
+            </Button>
+          )}
           <span>
             {(run.gpu_seconds / 60).toFixed(1)} / {(run.gpu_budget_seconds / 60).toFixed(1)} GPU min
           </span>
@@ -304,51 +331,73 @@ export function RunView({ project, events }: { project: Project; events: RunEven
             const metricText = b.status === "done" && b.value != null ? b.value.toFixed(3) : null;
             const wide = (b.end - b.start) / axis >= 0.2;
             const flip = b.end / axis > 0.85;
+            const clips = media.filter((m) => m.experiment_id === b.id);
             return (
               <div
                 key={b.id}
                 style={{ animationDelay: `${Math.min(i * 60, 400)}ms` }}
-                className="grid grid-cols-[180px_minmax(0,1fr)] items-center gap-4 py-2 animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out fill-mode-both motion-reduce:animate-none"
+                className="py-2 animate-in fade-in slide-in-from-bottom-2 duration-300 ease-out fill-mode-both motion-reduce:animate-none"
               >
-                <p className="truncate text-sm">
-                  <span className="mr-2 font-mono text-xs text-muted-foreground">{b.id}</span>
-                  {b.title}
-                </p>
-                <div className="relative h-7 rounded-md bg-muted/50">
-                  {b.status === "pending" ? (
-                    <div className="absolute inset-0 rounded-md border border-dashed border-border" />
-                  ) : (
-                    <div
-                      className={
-                        b.status === "done"
-                          ? "absolute inset-y-0 rounded-md bg-brand transition-[left,width,background-color] duration-500 ease-out motion-reduce:transition-none"
-                          : b.status === "running"
-                            ? "absolute inset-y-0 rounded-md bg-brand/50 animate-pulse motion-reduce:animate-none transition-[left,width,background-color] duration-500 ease-out motion-reduce:transition-none"
-                            : "absolute inset-y-0 rounded-md bg-red transition-[left,width,background-color] duration-500 ease-out motion-reduce:transition-none"
-                      }
-                      style={{
-                        left: pos(b.start),
-                        width: `${Math.max(1, ((b.end - b.start) / axis) * 100)}%`,
-                      }}
-                    >
-                      {metricText != null && wide && (
-                        <span className="flex h-full items-center justify-end px-2 font-mono text-xs tabular-nums text-[var(--on-brand)] animate-in fade-in zoom-in-95 duration-300 ease-out fill-mode-both motion-reduce:animate-none">
-                          {metricText}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                  {metricText != null && !wide && (
-                    <span
-                      className={`absolute inset-y-0 flex items-center font-mono text-xs tabular-nums text-muted-foreground animate-in fade-in zoom-in-95 duration-300 ease-out fill-mode-both motion-reduce:animate-none ${flip ? "justify-end pr-1.5 text-right" : "pl-1.5"}`}
-                      style={
-                        flip ? { right: `${(1 - b.start / axis) * 100}%` } : { left: pos(b.end) }
-                      }
-                    >
-                      {metricText}
-                    </span>
-                  )}
+                <div className="grid grid-cols-[180px_minmax(0,1fr)] items-center gap-4">
+                  <p className="truncate text-sm">
+                    <span className="mr-2 font-mono text-xs text-muted-foreground">{b.id}</span>
+                    {b.title}
+                  </p>
+                  <div className="relative h-7 rounded-md bg-muted/50">
+                    {b.status === "pending" ? (
+                      <div className="absolute inset-0 rounded-md border border-dashed border-border" />
+                    ) : (
+                      <div
+                        className={
+                          b.status === "done"
+                            ? "absolute inset-y-0 rounded-md bg-brand transition-[left,width,background-color] duration-500 ease-out motion-reduce:transition-none"
+                            : b.status === "running"
+                              ? "absolute inset-y-0 rounded-md bg-brand/50 animate-pulse motion-reduce:animate-none transition-[left,width,background-color] duration-500 ease-out motion-reduce:transition-none"
+                              : "absolute inset-y-0 rounded-md bg-red transition-[left,width,background-color] duration-500 ease-out motion-reduce:transition-none"
+                        }
+                        style={{
+                          left: pos(b.start),
+                          width: `${Math.max(1, ((b.end - b.start) / axis) * 100)}%`,
+                        }}
+                      >
+                        {metricText != null && wide && (
+                          <span className="flex h-full items-center justify-end px-2 font-mono text-xs tabular-nums text-[var(--on-brand)] animate-in fade-in zoom-in-95 duration-300 ease-out fill-mode-both motion-reduce:animate-none">
+                            {metricText}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    {metricText != null && !wide && (
+                      <span
+                        className={`absolute inset-y-0 flex items-center font-mono text-xs tabular-nums text-muted-foreground animate-in fade-in zoom-in-95 duration-300 ease-out fill-mode-both motion-reduce:animate-none ${flip ? "justify-end pr-1.5 text-right" : "pl-1.5"}`}
+                        style={
+                          flip ? { right: `${(1 - b.start / axis) * 100}%` } : { left: pos(b.end) }
+                        }
+                      >
+                        {metricText}
+                      </span>
+                    )}
+                  </div>
                 </div>
+                {clips.length > 0 && (
+                  <div className="mt-2 grid gap-2 pl-[196px] sm:grid-cols-2">
+                    {clips.map((m) => (
+                      <figure key={m.sha256 || m.url} className="flex flex-col gap-1">
+                        <video
+                          controls
+                          muted
+                          playsInline
+                          preload="metadata"
+                          src={m.url}
+                          className="max-h-64 w-full rounded-md border border-border bg-muted"
+                        />
+                        <figcaption className="font-mono text-[11px] text-muted-foreground">
+                          {m.name}
+                        </figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -390,15 +439,13 @@ export function RunView({ project, events }: { project: Project; events: RunEven
           {tail.map((e) => (
             <div
               key={e.seq}
-              className="grid grid-cols-[56px_minmax(0,1fr)] gap-3 animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out fill-mode-both motion-reduce:animate-none"
+              className="grid grid-cols-[56px_minmax(0,1fr)] gap-3 text-xs animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out fill-mode-both motion-reduce:animate-none"
             >
               <span className="font-mono text-xs tabular-nums text-muted-foreground">
                 {fmt(at(e.ts))}
               </span>
-              <span
-                className={`break-words font-mono text-xs ${e.type === "metric" ? "text-foreground" : "text-muted-foreground"}`}
-              >
-                {e.message}
+              <span className="flex min-w-0 items-start gap-2">
+                <EventWhat ev={e} />
               </span>
             </div>
           ))}

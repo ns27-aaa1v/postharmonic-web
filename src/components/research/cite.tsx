@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Findings } from "@/lib/research/types";
 
 /** A source id ("S3") as a small button that opens that source on the map. */
 export function SourceRef({ id, onOpen }: { id: string; onOpen: (id: string) => void }) {
@@ -60,3 +62,42 @@ export const paragraphs = (md: string) =>
     .split(/\n{2,}/)
     .map((p) => p.trim())
     .filter((p) => p && !p.startsWith("#"));
+
+const num = (v: number) => String(Number(v.toFixed(3)));
+
+/** An "E1:exact_match" chip with the value; the tooltip adds the baseline and the job behind it. */
+export function MetricRef({ token, findings }: { token: string; findings: Findings | null }) {
+  const [exp, name] = token.split(":");
+  const metric = findings?.experiments
+    .find((e) => e.id === exp)
+    ?.metrics.find((m) => m.name === name);
+  const job = findings?.provenance?.jobs.find((j) => j.experiment_id === exp);
+  const cls =
+    "mx-0.5 inline-flex h-5 items-center gap-1 rounded-sm bg-muted px-1 align-baseline font-mono text-xs text-muted-foreground";
+  if (!metric) return <span className={cls}>{exp}</span>;
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={<button type="button" className={cls} aria-label={`${token} = ${metric.value}`} />}
+      >
+        {exp}
+        <span className="text-foreground">{num(metric.value)}</span>
+      </TooltipTrigger>
+      <TooltipContent className="flex-col items-start gap-0.5">
+        <span className="font-mono">{token}</span>
+        <span>
+          {num(metric.value)}
+          {metric.baseline != null && ` against baseline ${num(metric.baseline)}`}
+        </span>
+        {job && (
+          <>
+            <code className="font-mono opacity-80">{job.command}</code>
+            <span className="opacity-80">
+              {Math.round(job.gpu_seconds)} GPU s, exit {job.exit_code}
+            </span>
+          </>
+        )}
+      </TooltipContent>
+    </Tooltip>
+  );
+}

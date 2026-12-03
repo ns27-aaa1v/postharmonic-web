@@ -8,9 +8,11 @@ import {
   SearchIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import LatticeLoader from "@/components/reactbits/LatticeLoader";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import type { Project, RunEvent, Shortfall, Source } from "@/lib/research/types";
+import { BRANDS, type Brand, BrandMark, classifyEvent } from "./brand";
 import { type Attachment, AttachmentChips, Connectors } from "./Connectors";
 import { paragraphs, stripRefs } from "./cite";
 
@@ -41,16 +43,58 @@ function Agent({ children, live }: { children: ReactNode; live?: boolean }) {
   );
 }
 
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Which sponsor services did the work, with a count each, from the run's events. */
+function ServiceLine({ events }: { events: RunEvent[] }) {
+  let searches = 0;
+  let fetches = 0;
+  let jobs = 0;
+  let steps = 0;
+  for (const ev of events) {
+    const c = classifyEvent(ev);
+    if (c.brand === "keenable") c.label === "Fetch" ? fetches++ : searches++;
+    else if (c.brand === "verda" && c.label === "GPU job") jobs++;
+    else if (c.brand === "claude") steps++;
+  }
+  const rows: { brand: Brand; text: string }[] = [];
+  if (searches + fetches)
+    rows.push({
+      brand: "keenable",
+      text: [
+        searches && plural(searches, "search", "searches"),
+        fetches && plural(fetches, "fetch", "fetches"),
+      ]
+        .filter(Boolean)
+        .join(", "),
+    });
+  if (jobs) rows.push({ brand: "verda", text: plural(jobs, "GPU job") });
+  if (steps) rows.push({ brand: "claude", text: plural(steps, "agent step") });
+  if (!rows.length) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {rows.map((r) => (
+        <span key={r.brand} className="inline-flex items-center gap-1.5">
+          <BrandMark brand={r.brand} />
+          {BRANDS[r.brand].name} · {r.text}
+        </span>
+      ))}
+    </p>
+  );
+}
+
 /** A finished piece of work as a compact card that opens its view on the right. */
 function Activity({
   icon,
   title,
   meta,
+  brands,
   onClick,
 }: {
   icon: ReactNode;
   title: string;
   meta: string;
+  brands?: Brand[];
   onClick: () => void;
 }) {
   return (
@@ -64,7 +108,12 @@ function Activity({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{title}</span>
-        <span className="block truncate text-xs text-muted-foreground">{meta}</span>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {brands?.map((b) => (
+            <BrandMark key={b} brand={b} />
+          ))}
+          <span className="truncate">{meta}</span>
+        </span>
       </span>
       <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
     </button>
@@ -104,7 +153,9 @@ export function Chat({
   const busy = status === "mapping" || status === "planning" || status === "running";
   const tooShort = draft.trim().length > 0 && draft.trim().length < 10;
   const full = sources.filter((x) => x.read_depth === "full").length;
-  const finished = run?.experiments.filter((e) => e.status === "done").length ?? 0;
+  const finished =
+    run?.experiments.filter((e) => e.status === "done" || (done && e.status !== "failed")).length ??
+    0;
   const count = (v: string) => findings?.hypotheses.filter((h) => h.verdict === v).length ?? 0;
   const headline = findings
     ? stripRefs(paragraphs(findings.report_md)[0] ?? "").split(/(?<=\.)\s/)[0]
@@ -147,6 +198,7 @@ export function Chat({
                 icon={<SearchIcon />}
                 title="Mapped what is known"
                 meta={`${sources.length} sources · Keenable Search`}
+                brands={["keenable"]}
                 onClick={() => onShow("map")}
               />
             </>
@@ -156,7 +208,15 @@ export function Chat({
         {stage >= 1 && (
           <Agent live={status === "planning"}>
             {!plan ? (
-              <p>Turning what is known into hypotheses and experiments.</p>
+              status === "planning" ? (
+                <LatticeLoader
+                  label="Writing the plan"
+                  color="var(--brand)"
+                  className="text-muted-foreground"
+                />
+              ) : (
+                <p>Turning what is known into hypotheses and experiments.</p>
+              )
             ) : (
               <>
                 <p>
@@ -167,6 +227,7 @@ export function Chat({
                   icon={<ListChecksIcon />}
                   title="Wrote a plan"
                   meta={`${eur(plan.est_credits)} · ${plan.experiments.length} experiments · Verda Inference`}
+                  brands={["verda"]}
                   onClick={() => onShow("plan")}
                 />
                 {status === "planned" && !shortfall && (
@@ -207,10 +268,12 @@ export function Chat({
                 ? `All ${run.experiments.length} experiments finished in ${gpuMin} GPU minutes.`
                 : `Running on an H100: ${finished} of ${run.experiments.length} experiments done, ${gpuMin} GPU minutes so far.`}
             </p>
+            <ServiceLine events={events} />
             <Activity
               icon={<PlayIcon />}
               title={done ? "Ran the experiments" : "Running the experiments"}
               meta={`${finished}/${run.experiments.length} done · Boat VM · Verda H100`}
+              brands={["claude", "boat", "verda"]}
               onClick={() => onShow("run")}
             />
           </Agent>
@@ -244,6 +307,7 @@ export function Chat({
                 icon={<RadarIcon />}
                 title="Watching your topic"
                 meta={`${watch.hits.length} new ${watch.hits.length === 1 ? "paper" : "papers"} · Keenable Monitor`}
+                brands={["keenable"]}
                 onClick={() => onShow("watch")}
               />
             )}

@@ -1,11 +1,12 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { SearchIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
+import { api } from "@/lib/research/api";
 import type { Project, WatchHit } from "@/lib/research/types";
-
-const MAX_FOLLOW_UP = 300;
 
 function dateLabel(iso: string | null | undefined): string | null {
   if (!iso) return null;
@@ -46,7 +47,7 @@ function Radar({ hits, onPick }: { hits: WatchHit[]; onPick: (id: string) => voi
   const fractions = recencyFractions(hits);
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[min(480px,calc(100dvh-15rem))] rounded-full border border-border bg-card">
+    <div className="@container relative mx-auto aspect-square w-full max-w-[min(480px,calc(100dvh-15rem))] rounded-full border border-border bg-card">
       <svg
         viewBox="0 0 200 200"
         className="absolute inset-0 size-full"
@@ -140,7 +141,8 @@ function Radar({ hits, onPick }: { hits: WatchHit[]; onPick: (id: string) => voi
               }`}
             />
             <span
-              className={`pointer-events-none absolute top-[-8px] whitespace-nowrap text-xs text-muted-foreground ${
+              style={{ maxWidth: `calc(${onRight ? 100 - x : x}cqw - 20px)` }}
+              className={`pointer-events-none absolute top-[-8px] truncate text-xs text-muted-foreground ${
                 onRight ? "left-3" : "right-3"
               }`}
             >
@@ -154,7 +156,17 @@ function Radar({ hits, onPick }: { hits: WatchHit[]; onPick: (id: string) => voi
 }
 
 /* ── watch: the literature found after your run ────────────────────────── */
-export function WatchView({ project, onAsk }: { project: Project; onAsk: (q: string) => void }) {
+export function WatchView({ project }: { project: Project; onAsk?: (q: string) => void }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const check = useMutation({
+    mutationFn: () => api.checkWatch(project.id),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["project", project.id] }),
+  });
+  const follow = useMutation({
+    mutationFn: (hitId: string) => api.followUp(hitId),
+    onSuccess: (p) => navigate({ to: "/p/$id", params: { id: p.id } }),
+  });
   const [flash, setFlash] = useState<string | null>(null);
   const cardRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
@@ -186,16 +198,30 @@ export function WatchView({ project, onAsk }: { project: Project; onAsk: (q: str
       <header className="flex flex-wrap items-center justify-between gap-3 animate-in fade-in duration-300 ease-out fill-mode-both motion-reduce:animate-none">
         <div className="flex items-center gap-2.5">
           <h2 className="text-sm font-medium">Keenable Monitor</h2>
-          {w.status === "checking" ? (
+          {w.status === "checking" || check.isPending ? (
             <Spinner className="size-3" />
           ) : (
             <span aria-hidden className="size-2 rounded-full bg-green" />
           )}
         </div>
-        <p className="text-xs tabular-nums text-muted-foreground">
-          {count} new {count === 1 ? "paper" : "papers"} since your run
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-xs tabular-nums text-muted-foreground">
+            {count} new {count === 1 ? "paper" : "papers"} since your run
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={w.status === "checking" || check.isPending}
+            onClick={() => check.mutate()}
+          >
+            {check.isPending ? "Checking…" : "Check now"}
+          </Button>
+        </div>
       </header>
+      {check.isError && <p className="text-xs text-destructive">The check failed. Try again.</p>}
+      {follow.isError && (
+        <p className="text-xs text-destructive">Could not start the follow-up. Try again.</p>
+      )}
 
       {count === 0 ? (
         <Empty>
@@ -248,13 +274,12 @@ export function WatchView({ project, onAsk }: { project: Project; onAsk: (q: str
                       variant="outline"
                       size="sm"
                       className="shrink-0 self-start transition-transform duration-150 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100"
-                      onClick={() =>
-                        onAsk(
-                          `Follow up on "${h.title}": ${h.relevance_note}`.slice(0, MAX_FOLLOW_UP),
-                        )
-                      }
+                      disabled={follow.isPending}
+                      onClick={() => follow.mutate(h.id)}
                     >
-                      Start follow-up
+                      {follow.isPending && follow.variables === h.id
+                        ? "Starting…"
+                        : "Start follow-up"}
                     </Button>
                   </li>
                 );

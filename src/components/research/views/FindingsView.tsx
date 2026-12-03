@@ -10,7 +10,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Cited, paragraphs, stripRefs } from "@/components/research/cite";
+import { Cited, stripRefs } from "@/components/research/cite";
+import { ListModelButton } from "@/components/research/market/ListModel";
+import { Report } from "@/components/research/Report";
 import { eur } from "@/components/research/Workspace";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +35,7 @@ const VERDICT: Record<Verdict, { label: string; cls: string; Icon: typeof CheckI
   refuted: { label: "Refuted", cls: "bg-red-tint text-red", Icon: XIcon },
 };
 
-const config = { value: { label: "Accuracy", color: "var(--chart-1)" } } satisfies ChartConfig;
+const config = { value: { label: "Value", color: "var(--chart-1)" } } satisfies ChartConfig;
 
 const signed = (n: number) => `${n >= 0 ? "+" : "-"}${Math.abs(n).toFixed(3)}`;
 
@@ -89,6 +91,54 @@ function CreditsSplit({ pct }: { pct: number }) {
   );
 }
 
+function ReportToggle({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-xl border bg-card p-4">
+      <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Hide full report" : "Show full report"}
+      </Button>
+      {open && <div className={cn("mt-2", FADE)}>{children}</div>}
+    </div>
+  );
+}
+
+function MetricsList({ f, plan }: { f: NonNullable<Project["findings"]>; plan: Project["plan"] }) {
+  const [all, setAll] = useState(false);
+  const rows = f.experiments.flatMap((e) =>
+    e.metrics.map((m) => ({ e, m, title: plan?.experiments.find((x) => x.id === e.id)?.title })),
+  );
+  if (!rows.length) return null;
+  const shown = all ? rows : rows.slice(0, 4);
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border bg-card p-4">
+      <span className="text-xs text-muted-foreground">Metrics against baseline</span>
+      {shown.map(({ e, m, title }) => {
+        const d = m.baseline == null ? null : m.value - m.baseline;
+        return (
+          <div key={`${e.id}-${m.name}`} className="flex items-baseline gap-3 text-sm tabular-nums">
+            <span className="font-mono text-xs text-muted-foreground">{e.id}</span>
+            <span className="min-w-0 flex-1 truncate" title={title}>
+              {m.name}
+            </span>
+            <span className="font-medium">{Number(m.value.toFixed(3))}</span>
+            {d != null && (
+              <span className={cn("text-xs", d >= 0 ? "text-green" : "text-red")}>
+                {signed(d)} vs {Number((m.baseline ?? 0).toFixed(3))}
+              </span>
+            )}
+          </div>
+        );
+      })}
+      {rows.length > 4 && (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show all ${rows.length} metrics`}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /* ── findings: verdicts, accuracy chart, credits split, report ── */
 export function FindingsView({
   project,
@@ -138,6 +188,11 @@ export function FindingsView({
   const charged = run?.credits_charged ?? null;
   const released = charged == null ? null : held - charged;
   const pct = held > 0 && charged != null ? Math.min(100, (charged / held) * 100) : 0;
+  // Accuracy-style metrics sit in 0..1; anything else (seconds, counts) needs its own scale.
+  const unit = bars.every((b) => b.value >= 0 && b.value <= 1);
+  const names = new Set(f.experiments.flatMap((e) => e.metrics.slice(0, 1).map((m) => m.name)));
+  const metricName = names.size === 1 ? [...names][0] : "Headline metric per experiment";
+  const sims = (f.media ?? []).filter((m) => /\.(mp4|webm)$/i.test(m.name));
 
   return (
     <div className="flex flex-col gap-8">
@@ -172,11 +227,37 @@ export function FindingsView({
         })}
       </div>
 
+      {sims.length > 0 && (
+        <div className={cn("flex flex-col gap-3 rounded-xl border bg-card p-4", FADE)}>
+          <h2 className="text-sm text-muted-foreground">Simulations the agent rendered</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {sims.map((m) => (
+              <figure key={m.sha256 || m.url} className="flex flex-col gap-1">
+                <video
+                  controls
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  src={m.url}
+                  className="aspect-video w-full rounded-md border border-border bg-muted object-contain"
+                />
+                <figcaption className="text-xs text-muted-foreground">
+                  <span className="font-mono">{m.experiment_id}</span>{" "}
+                  {plan?.experiments.find((x) => x.id === m.experiment_id)?.title ?? ""} ·{" "}
+                  <span className="font-mono">{m.name}</span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      )}
+
       {bars.length > 0 && (
         <div className={cn("rounded-xl border bg-card p-4", FADE)}>
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm text-muted-foreground">Accuracy on held-out rows</h2>
+              <h2 className="text-sm text-muted-foreground">{metricName}</h2>
               {base && best && best.delta != null && (
                 <>
                   <p
@@ -218,8 +299,8 @@ export function FindingsView({
                 tick={<Tick bars={bars} />}
               />
               <YAxis
-                domain={[0, 1]}
-                ticks={[0, 0.25, 0.5, 0.75, 1]}
+                domain={unit ? [0, 1] : [0, "auto"]}
+                ticks={unit ? [0, 0.25, 0.5, 0.75, 1] : undefined}
                 axisLine={false}
                 tickLine={false}
                 width={36}
@@ -238,7 +319,7 @@ export function FindingsView({
                       const d = (item.payload as Row).delta;
                       return (
                         <span className="flex w-full items-center justify-between gap-4 tabular-nums">
-                          <span className="text-muted-foreground">Accuracy</span>
+                          <span className="text-muted-foreground">Value</span>
                           <span className="font-medium">
                             {Number(v).toFixed(3)}
                             {d != null && <span className="ml-2 text-green">{signed(d)}</span>}
@@ -280,6 +361,8 @@ export function FindingsView({
         </div>
       )}
 
+      <MetricsList f={f} plan={plan} />
+
       {run && (
         <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
           <span className="text-xs text-muted-foreground">Credits · CREEM</span>
@@ -302,18 +385,12 @@ export function FindingsView({
         </div>
       )}
 
+      <ListModelButton project={project} />
+
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3">
-          {paragraphs(f.report_md).map((para, i) => (
-            <p
-              key={para.slice(0, 40)}
-              className={cn("max-w-prose text-sm leading-relaxed", FADE)}
-              style={enterDelay(i * 60)}
-            >
-              <Cited text={para} onOpen={onOpenSource} />
-            </p>
-          ))}
-        </div>
+        <ReportToggle>
+          <Report findings={f} onOpenSource={onOpenSource} />
+        </ReportToggle>
         {f.next_directions.length > 0 && (
           <div className="flex flex-col items-start gap-2">
             <span className="text-xs text-muted-foreground">Next</span>

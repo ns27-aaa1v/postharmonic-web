@@ -29,7 +29,7 @@ export const Route = createRootRouteWithContext<{
 /** The research screens fill the window; everything else sits in the app shell. */
 function Root() {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const bare = path === "/demo" || path.startsWith("/p/");
+  const bare = path === "/demo" || path.startsWith("/p/") || path.startsWith("/market");
   const dev = Agentation && (
     <Suspense>
       <Agentation endpoint="http://localhost:4747" />

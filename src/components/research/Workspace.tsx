@@ -1,11 +1,21 @@
-import { FileTextIcon, HouseIcon, LayoutGridIcon, PlugIcon, SettingsIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+  FileTextIcon,
+  HouseIcon,
+  LayoutGridIcon,
+  PlugIcon,
+  SettingsIcon,
+  StoreIcon,
+} from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Mark } from "@/components/shell/logo";
 import type { Project, RunEvent, Shortfall } from "@/lib/research/types";
+import { Account, CreditsMeter } from "./Account";
 import { Canvas, stageTab, TABS, type Tab } from "./Canvas";
 import { Chat } from "./Chat";
 import { Connectors } from "./Connectors";
+import { Sessions } from "./Sessions";
 import "./research.css";
 
 export const eur = (credits: number) => `€${(credits / 10).toFixed(2)}`;
@@ -17,12 +27,22 @@ const railCls = (active?: boolean) =>
       : "text-muted-foreground hover:bg-muted hover:text-foreground"
   }`;
 
-function RailItem({ label, icon, active }: { label: string; icon: ReactNode; active?: boolean }) {
+function RailItem({
+  label,
+  icon,
+  active,
+  onClick,
+}: {
+  label: string;
+  icon: ReactNode;
+  active?: boolean;
+  onClick?: () => void;
+}) {
   return (
     <button
       type="button"
       aria-current={active ? "page" : undefined}
-      onClick={active ? undefined : () => toast(`${label} is not in this build yet`)}
+      onClick={onClick ?? (active ? undefined : () => toast(`${label} is not in this build yet`))}
       className={railCls(active)}
     >
       {icon}
@@ -32,7 +52,15 @@ function RailItem({ label, icon, active }: { label: string; icon: ReactNode; act
 }
 
 /** The product's sections down the left edge: research, notes and connectors. */
-function Rail({ demo }: { demo?: boolean }) {
+function Rail({
+  demo,
+  onSessions,
+  onAccount,
+}: {
+  demo?: boolean;
+  onSessions: () => void;
+  onAccount: () => void;
+}) {
   return (
     <nav
       aria-label="Sections"
@@ -55,9 +83,13 @@ function Rail({ demo }: { demo?: boolean }) {
         }}
       />
       <span className="mx-2 my-2 h-px bg-border" aria-hidden="true" />
-      <RailItem label="Workspaces" icon={<LayoutGridIcon />} />
+      <RailItem label="Workspaces" icon={<LayoutGridIcon />} onClick={onSessions} />
+      <Link to="/market" className={railCls()}>
+        <StoreIcon />
+        Market
+      </Link>
       <span className="flex-1" />
-      <RailItem label="Settings" icon={<SettingsIcon />} />
+      <RailItem label="Settings" icon={<SettingsIcon />} onClick={onAccount} />
     </nav>
   );
 }
@@ -89,6 +121,8 @@ export function Workspace(props: {
   const { project } = props;
   const auto = stageTab(project);
   const [tab, setTab] = useState<Tab>(auto);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // follow the project into every new stage, even after the reader picked a tab
   useEffect(() => setTab(auto), [auto]);
@@ -146,6 +180,7 @@ export function Workspace(props: {
             )}
           </p>
         )}
+        {!props.demo && <CreditsMeter onClick={() => setAccountOpen(true)} />}
         {props.demo && (
           <span
             className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
@@ -170,7 +205,17 @@ export function Workspace(props: {
           </div>
         )}
       </header>
-      <Rail demo={props.demo} />
+      <Rail
+        demo={props.demo}
+        onSessions={() => setSessionsOpen(true)}
+        onAccount={() => setAccountOpen(true)}
+      />
+      {!props.demo && (
+        <>
+          <Sessions open={sessionsOpen} onOpenChange={setSessionsOpen} currentId={project.id} />
+          <Account open={accountOpen} onOpenChange={setAccountOpen} projectId={project.id} />
+        </>
+      )}
       <Chat {...props} onShow={pick} onOpenSource={openSource} />
       <Canvas
         project={project}

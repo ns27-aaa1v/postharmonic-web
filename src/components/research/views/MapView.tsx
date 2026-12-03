@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { shortName } from "@/components/research/Chat";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ const H = 420;
 const CX = W / 2;
 const CY = H / 2;
 const INNER = { rx: 115, ry: 88 };
-const OUTER = { rx: 200, ry: 170 };
+const OUTER = { rx: 150, ry: 170 };
 const GHOSTS = 3;
 
 function hostOf(url: string): string {
@@ -52,34 +52,111 @@ function markerSize(s: Source): number {
   return 12 + Math.round(((s.relevance ?? 5) / 10) * 4);
 }
 
-/** Label placement away from the centre: sides when off-axis, above/below near the axis. */
-function labelClass(slot: Slot): string {
-  // nodes far out on the left or right label underneath, where there is room
-  if (Math.abs(slot.cos) < 0.3) {
-    return slot.sin < 0
-      ? "bottom-full left-1/2 mb-1 -translate-x-1/2 text-center"
-      : "top-full left-1/2 mt-1 -translate-x-1/2 text-center";
-  }
-  return slot.cos > 0
-    ? "left-full top-1/2 ml-1.5 -translate-y-1/2 text-left"
-    : "right-full top-1/2 mr-1.5 -translate-y-1/2 text-right";
+const LABEL_H = 22;
+const CHAR_W = 6.6;
+const MARKER_BOX = 28;
+const PILL = { w: 140, h: 40 };
+
+/** Right-half nodes label to the right, left-half to the left, so labels stay off the middle. */
+const labelClass = (slot: Slot) =>
+  slot.cos >= 0 ? "left-full ml-1.5 text-left" : "right-full mr-1.5 text-right";
+
+/** Label width in px, clamped to the room between the marker and the panel edge. */
+function labelWidth(text: string, x: number, right: boolean, w: number): number {
+  const room = (right ? w - x : x) - 22;
+  return Math.max(40, Math.min(text.length * CHAR_W + 12, room));
 }
 
-/** Side labels shrink to the room left between the node and the panel edge. */
-function labelMaxWidth(slot: Slot): number {
-  if (Math.abs(slot.cos) < 0.3) return 120;
-  const room = slot.cos > 0 ? W - slot.x : slot.x;
-  return Math.max(110, Math.min(140, room - 14));
+interface Box {
+  x0: number;
+  x1: number;
+  y: number;
+  half: number;
+  fixed: boolean;
+}
+
+/**
+ * Vertical offsets (px) that clear overlapping label boxes. Markers and the question pill are
+ * obstacles that never move, so a label yields to them first.
+ */
+function separateLabels(
+  labels: { x: number; y: number; right: boolean; text: string }[],
+  w: number,
+  h: number,
+): number[] {
+  const fixed: Box[] = [
+    { x0: w / 2 - PILL.w / 2, x1: w / 2 + PILL.w / 2, y: h / 2, half: PILL.h / 2, fixed: true },
+    ...labels.map(
+      (l): Box => ({
+        x0: l.x - MARKER_BOX / 2,
+        x1: l.x + MARKER_BOX / 2,
+        y: l.y,
+        half: MARKER_BOX / 2,
+        fixed: true,
+      }),
+    ),
+  ];
+  const moving = labels.map((l): Box => {
+    const width = labelWidth(l.text, l.x, l.right, w);
+    const start = l.right ? l.x + 12 : l.x - 12 - width;
+    return { x0: start, x1: start + width, y: l.y, half: LABEL_H / 2, fixed: false };
+  });
+  const all = [...fixed, ...moving];
+  for (let pass = 0; pass < 100; pass++) {
+    let moved = false;
+    for (let i = 0; i < all.length; i++)
+      for (let j = i + 1; j < all.length; j++) {
+        const a = all[i];
+        const b = all[j];
+        if (a.fixed && b.fixed) continue;
+        if (a.x1 <= b.x0 || b.x1 <= a.x0) continue;
+        const dy = b.y - a.y;
+        const overlap = a.half + b.half + 2 - Math.abs(dy);
+        if (overlap <= 0) continue;
+        const dir = dy === 0 ? (i % 2 ? 1 : -1) : Math.sign(dy);
+        const share = a.fixed || b.fixed ? 1 : 0.5;
+        if (!a.fixed) a.y -= dir * overlap * share;
+        if (!b.fixed) b.y += dir * overlap * share;
+        moved = true;
+      }
+    for (const m of moving) m.y = Math.min(h - LABEL_H / 2, Math.max(LABEL_H / 2, m.y));
+    if (!moved) break;
+  }
+  return moving.map((m, i) => m.y - labels[i].y);
+}
+
+const TOKEN = /\[(S\d+)\]/g;
+
+/** Source pairs cited in the same hypothesis, evidence note or report paragraph. */
+function coCitations(project: Project): { a: string; b: string; w: number }[] {
+  const known = new Set(project.sources.map((s) => s.id));
+  const groups = [
+    ...(project.plan?.hypotheses ?? []).map((h) => h.text),
+    ...(project.findings?.hypotheses ?? []).map((h) => h.evidence),
+    ...(project.findings?.report_md ?? "").split(/\n\s*\n/),
+  ];
+  const weights = new Map<string, number>();
+  for (const g of groups) {
+    const ids = [...new Set([...g.matchAll(TOKEN)].map((m) => m[1]))].filter((i) => known.has(i));
+    ids.sort();
+    for (let i = 0; i < ids.length; i++)
+      for (let j = i + 1; j < ids.length; j++) {
+        const k = `${ids[i]}|${ids[j]}`;
+        weights.set(k, (weights.get(k) ?? 0) + 1);
+      }
+  }
+  return [...weights].map(([k, w]) => {
+    const [a, b] = k.split("|");
+    return { a, b, w };
+  });
 }
 
 const pct = (v: number, total: number) => `${(v / total) * 100}%`;
 
-/** A node label short enough to sit beside a marker: "LoRA Learns", "Character-level". */
+/** Source name capped at 20 characters. */
 function nodeLabel(s: Source): string {
   const name = shortName(s);
-  if (name.length <= 14) return name;
-  const two = name.split(" ").slice(0, 2).join(" ");
-  return two.length <= 14 ? two : name.split(" ")[0];
+  return name.length > 20 ? `${name.slice(0, 19)}…` : name;
 }
 
 /** Entrance delay for the nth source to mount: 60ms steps, capped at 400ms. */
@@ -159,6 +236,18 @@ export function MapView({
   const quote = sel?.quote.trim() ?? "";
   const keyLabel = sel && /\d/.test(sel.key_numbers) ? "Key numbers" : "Takeaway";
 
+  const stage = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 720, h: 460 });
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const read = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     if (!selectedId && project.sources.length) onSelect(project.sources[0].id);
   }, [project.sources, selectedId, onSelect]);
@@ -190,6 +279,20 @@ export function MapView({
     ...outer.map((s, i) => ({ s, slot: outerSlots[i] })),
   ];
   const ghostSlots = outerSlots.slice(outer.length);
+  const slotOf = new Map(placed.map(({ s, slot }) => [s.id, slot]));
+  const edges = coCitations(project).filter((e) => slotOf.has(e.a) && slotOf.has(e.b));
+  const maxEdge = Math.max(1, ...edges.map((e) => e.w));
+  const texts = placed.map(({ s }) => `${s.id} ${nodeLabel(s)}`);
+  const offsets = separateLabels(
+    placed.map(({ slot }, i) => ({
+      x: (slot.x / W) * size.w,
+      y: (slot.y / H) * size.h,
+      right: slot.cos >= 0,
+      text: texts[i],
+    })),
+    size.w,
+    size.h,
+  );
 
   return (
     <div className="flex flex-col gap-8">
@@ -202,7 +305,7 @@ export function MapView({
             </div>
           )}
 
-          <div className="relative h-[max(460px,calc(100dvh-15rem))] w-full">
+          <div ref={stage} className="relative h-[max(460px,calc(100dvh-15rem))] w-full">
             <svg
               viewBox={`0 0 ${W} ${H}`}
               preserveAspectRatio="none"
@@ -224,6 +327,25 @@ export function MapView({
                   vectorEffect="non-scaling-stroke"
                 />
               ))}
+              {edges.map((e) => {
+                const a = slotOf.get(e.a) as Slot;
+                const b = slotOf.get(e.b) as Slot;
+                const lit = sel?.id === e.a || sel?.id === e.b;
+                return (
+                  <line
+                    key={`${e.a}${e.b}`}
+                    x1={a.x}
+                    y1={a.y}
+                    x2={b.x}
+                    y2={b.y}
+                    style={{ stroke: lit ? "var(--brand)" : "var(--line-strong)" }}
+                    strokeWidth={1 + (2 * e.w) / maxEdge}
+                    strokeOpacity={lit ? 0.8 : 0.45}
+                    strokeDasharray="4 3"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                );
+              })}
               {placed.map(({ s, slot }, i) => {
                 const selected = sel?.id === s.id;
                 return (
@@ -269,8 +391,12 @@ export function MapView({
                     className="animate-in fade-in zoom-in-50 animation-duration-300 ease-out fill-mode-backwards transition-[transform,scale] duration-150 hover:scale-110 active:scale-95 motion-reduce:animate-none motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
                   />
                   <span
-                    style={{ maxWidth: labelMaxWidth(slot), animationDelay: delay }}
-                    className={`pointer-events-none absolute w-max line-clamp-2 text-balance animate-in fade-in slide-in-from-bottom-2 animation-duration-300 ease-out fill-mode-backwards transition-colors duration-150 motion-reduce:animate-none motion-reduce:transition-none rounded-md px-1.5 py-0.5 text-xs leading-tight ${labelClass(slot)} ${
+                    style={{
+                      top: `calc(50% + ${offsets[i]}px)`,
+                      width: labelWidth(texts[i], (slot.x / W) * size.w, slot.cos >= 0, size.w),
+                      animationDelay: delay,
+                    }}
+                    className={`pointer-events-none absolute -translate-y-1/2 truncate animate-in fade-in slide-in-from-bottom-2 animation-duration-300 ease-out fill-mode-backwards transition-colors duration-150 motion-reduce:animate-none motion-reduce:transition-none rounded-md px-1.5 py-0.5 text-xs leading-tight ${labelClass(slot)} ${
                       selected
                         ? "bg-brand-tint font-medium text-foreground"
                         : "text-muted-foreground group-hover:text-foreground"

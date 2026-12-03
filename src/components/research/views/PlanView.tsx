@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import LatticeLoader from "@/components/reactbits/LatticeLoader";
+import type { StatusMarkStatus } from "@/components/reactbits/StatusMark";
 import { SourceRef, stripRefs } from "@/components/research/cite";
+import { PointMark, planMarks } from "@/components/research/plan-marks";
 import { eur } from "@/components/research/Workspace";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -35,8 +38,10 @@ function HypothesisCard({
   cardRef,
   onActive,
   enterMs,
+  status,
 }: {
   h: { id: string; text: string };
+  status: StatusMarkStatus;
   active: boolean;
   onOpen: (id: string) => void;
   cardRef?: (el: HTMLDivElement | null) => void;
@@ -59,11 +64,12 @@ function HypothesisCard({
           active ? "border-brand" : "border-border",
         )}
       >
-        <p className="text-sm">
-          <span className="mr-2 rounded bg-brand-tint px-1.5 font-mono text-xs text-brand-ink">
+        <p className="flex items-start gap-2 text-sm">
+          <PointMark status={status} />
+          <span className="rounded bg-brand-tint px-1.5 font-mono text-xs text-brand-ink">
             {h.id}
           </span>
-          {stripRefs(h.text)}
+          <span>{stripRefs(h.text)}</span>
         </p>
         <Refs text={h.text} onOpen={onOpen} />
       </div>
@@ -77,8 +83,10 @@ function ExperimentCard({
   active,
   cardRef,
   enterMs,
+  status,
 }: {
   e: PlannedExperiment;
+  status: StatusMarkStatus;
   share: number;
   active: boolean;
   cardRef?: (el: HTMLDivElement | null) => void;
@@ -97,8 +105,9 @@ function ExperimentCard({
           active ? "border-brand" : "border-border",
         )}
       >
-        <p className="text-sm font-medium">
-          <span className="mr-2 font-mono text-xs font-normal text-muted-foreground">{e.id}</span>
+        <p className="flex items-center gap-2 text-sm font-medium">
+          <PointMark status={status} />
+          <span className="font-mono text-xs font-normal text-muted-foreground">{e.id}</span>
           {e.title}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
@@ -126,6 +135,7 @@ function PlanFlow({
   totalGpu: number;
   onOpenSource: (id: string) => void;
 }) {
+  const mark = planMarks(project);
   const [hover, setHover] = useState<string | null>(null);
   const [curves, setCurves] = useState<Curve[]>([]);
   const box = useRef<HTMLDivElement>(null);
@@ -222,6 +232,7 @@ function PlanFlow({
                     h={h}
                     active={dim(h.id)}
                     onOpen={onOpenSource}
+                    status={mark.hyp(h.id)}
                     cardRef={setEl(h.id)}
                     onActive={(on) => setHover(on ? h.id : null)}
                     enterMs={i * 80}
@@ -237,6 +248,7 @@ function PlanFlow({
                       e={e}
                       share={share(e)}
                       active={dim(h.id)}
+                      status={mark.exp(e.id)}
                       cardRef={setEl(e.id)}
                       enterMs={expEnter(e)}
                     />
@@ -256,7 +268,13 @@ function PlanFlow({
         </div>
         {plan.hypotheses.map((h, i) => (
           <div key={h.id} className="flex flex-col gap-2">
-            <HypothesisCard h={h} active={false} onOpen={onOpenSource} enterMs={i * 80} />
+            <HypothesisCard
+              h={h}
+              status={mark.hyp(h.id)}
+              active={false}
+              onOpen={onOpenSource}
+              enterMs={i * 80}
+            />
             <div className="relative flex flex-col gap-2 pl-6">
               <div className="absolute top-0 bottom-0 left-2 w-px bg-border" aria-hidden="true" />
               {plan.experiments
@@ -265,6 +283,7 @@ function PlanFlow({
                   <ExperimentCard
                     key={e.id}
                     e={e}
+                    status={mark.exp(e.id)}
                     share={share(e)}
                     active={false}
                     enterMs={expEnter(e)}
@@ -301,6 +320,7 @@ export function PlanView({
     return (
       <Empty>
         <EmptyHeader>
+          {project.status === "planning" && <LatticeLoader label="Planning experiments" />}
           <EmptyTitle>The plan appears once the map is done.</EmptyTitle>
         </EmptyHeader>
       </Empty>
@@ -334,6 +354,7 @@ export function PlanView({
           </Button>
         )}
       </div>
+      {project.status === "planning" && <LatticeLoader label="Refining the plan" />}
       <PlanFlow project={project} plan={plan} totalGpu={totalGpu} onOpenSource={onOpenSource} />
     </div>
   );

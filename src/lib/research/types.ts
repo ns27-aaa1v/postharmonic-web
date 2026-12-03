@@ -44,6 +44,7 @@ export interface Run {
   status: "starting" | "running" | "done" | "failed";
   started_at: string;
   ended_at?: string | null;
+  last_event_at?: string | null;
   stalled: boolean;
   gpu_seconds: number;
   gpu_budget_seconds: number;
@@ -67,6 +68,71 @@ export interface Findings {
   report_md: string;
   next_directions: string[];
   provenance?: { jobs: Job[] } | null;
+  media?: Media[];
+}
+
+export interface Media {
+  experiment_id: string;
+  name: string;
+  /** Same-origin /api path to an mp4 with range support. */
+  url: string;
+  sha256: string;
+  bytes: number;
+  job_id: string | null;
+}
+
+export interface ProjectSummary {
+  id: string;
+  question: string;
+  status: ProjectStatus;
+  created_at: string;
+}
+
+export interface LedgerEntry {
+  id: number;
+  ts: string;
+  /** Credits arrive unsigned; the kind gives the sign (grant adds, charge subtracts, hold/release move). */
+  kind: "grant" | "hold" | "release" | "charge";
+  credits: number;
+  project_id?: string | null;
+  creem_ref?: string | null;
+}
+
+export interface Pack {
+  id: string;
+  credits: number;
+  price_cents: number;
+}
+
+export interface Credits {
+  balance: number;
+  held: number;
+  available: number;
+  ledger: LedgerEntry[];
+  packs: Pack[];
+}
+
+export interface Listing {
+  id: string;
+  project_id: string;
+  question: string;
+  experiment_id: string;
+  title: string;
+  summary: string;
+  price_cents: number;
+  currency: string;
+  size: number;
+  sha256: string;
+  metrics: Metric[];
+  created_at: string;
+}
+
+export interface License {
+  license: string;
+  listing_id: string;
+  /** "paid" once CREEM's webhook lands; download_url is set only then. */
+  status: string;
+  download_url?: string | null;
 }
 
 export interface WatchHit {
@@ -84,6 +150,8 @@ export interface Project {
   status: ProjectStatus;
   created_at: string;
   failure?: { stage: string; service: string; message: string } | null;
+  parent_id?: string | null;
+  origin_hit_id?: string | null;
   sources: Source[];
   plan?: Plan | null;
   run?: Run | null;

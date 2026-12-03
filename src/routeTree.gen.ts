@@ -11,6 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DemoRouteImport } from './routes/demo'
+import { Route as CreditsReturnRouteImport } from './routes/credits.return'
+import { Route as MarketIndexRouteImport } from './routes/market.index'
+import { Route as MarketIdRouteImport } from './routes/market.$id'
 import { Route as PIdRouteImport } from './routes/p.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +26,21 @@ const DemoRoute = DemoRouteImport.update({
   path: '/demo',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CreditsReturnRoute = CreditsReturnRouteImport.update({
+  id: '/credits/return',
+  path: '/credits/return',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketIndexRoute = MarketIndexRouteImport.update({
+  id: '/market/',
+  path: '/market/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MarketIdRoute = MarketIdRouteImport.update({
+  id: '/market/$id',
+  path: '/market/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PIdRoute = PIdRouteImport.update({
   id: '/p/$id',
   path: '/p/$id',
@@ -32,31 +50,51 @@ const PIdRoute = PIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/demo': typeof DemoRoute
+  '/credits/return': typeof CreditsReturnRoute
+  '/market/$id': typeof MarketIdRoute
   '/p/$id': typeof PIdRoute
+  '/market/': typeof MarketIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/demo': typeof DemoRoute
+  '/credits/return': typeof CreditsReturnRoute
+  '/market/$id': typeof MarketIdRoute
   '/p/$id': typeof PIdRoute
+  '/market': typeof MarketIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/demo': typeof DemoRoute
+  '/credits/return': typeof CreditsReturnRoute
+  '/market/$id': typeof MarketIdRoute
   '/p/$id': typeof PIdRoute
+  '/market/': typeof MarketIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/demo' | '/p/$id'
+  fullPaths:
+    '/' | '/demo' | '/credits/return' | '/market/$id' | '/p/$id' | '/market/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/demo' | '/p/$id'
-  id: '__root__' | '/' | '/demo' | '/p/$id'
+  to: '/' | '/demo' | '/credits/return' | '/market/$id' | '/p/$id' | '/market'
+  id:
+    | '__root__'
+    | '/'
+    | '/demo'
+    | '/credits/return'
+    | '/market/$id'
+    | '/p/$id'
+    | '/market/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DemoRoute: typeof DemoRoute
+  CreditsReturnRoute: typeof CreditsReturnRoute
+  MarketIdRoute: typeof MarketIdRoute
   PIdRoute: typeof PIdRoute
+  MarketIndexRoute: typeof MarketIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -75,6 +113,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DemoRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/credits/return': {
+      id: '/credits/return'
+      path: '/credits/return'
+      fullPath: '/credits/return'
+      preLoaderRoute: typeof CreditsReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/market/': {
+      id: '/market/'
+      path: '/market'
+      fullPath: '/market/'
+      preLoaderRoute: typeof MarketIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/market/$id': {
+      id: '/market/$id'
+      path: '/market/$id'
+      fullPath: '/market/$id'
+      preLoaderRoute: typeof MarketIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/p/$id': {
       id: '/p/$id'
       path: '/p/$id'
@@ -88,7 +147,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DemoRoute: DemoRoute,
+  CreditsReturnRoute: CreditsReturnRoute,
+  MarketIdRoute: MarketIdRoute,
   PIdRoute: PIdRoute,
+  MarketIndexRoute: MarketIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

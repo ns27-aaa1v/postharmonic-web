@@ -1,4 +1,4 @@
-import type { Project, RunEvent, Shortfall } from "./types";
+import type { Credits, License, Listing, Project, ProjectSummary, RunEvent, Shortfall } from "./types";
 
 export class ApiError extends Error {
   status: number;
@@ -36,4 +36,21 @@ export const api = {
   },
   checkout: (pack: string, project_id: string) =>
     post("/api/credits/checkout", { pack, project_id }).then((r) => json<{ checkout_url: string }>(r)),
+  projects: () => fetch("/api/projects").then((r) => json<ProjectSummary[]>(r)),
+  credits: () => fetch("/api/credits").then((r) => json<Credits>(r)),
+  checkWatch: (id: string) => post(`/api/projects/${id}/watch/check`).then((r) => json<Project>(r)),
+  followUp: (hitId: string) => post(`/api/watch-hits/${hitId}/follow-up`).then((r) => json<Project>(r)),
+  /** 404 when the project has no live sandbox. */
+  desktop: (id: string) => fetch(`/api/projects/${id}/desktop`).then((r) => json<{ url: string }>(r)),
+  listings: (id: string) => fetch(`/api/projects/${id}/listings`).then((r) => json<Listing[]>(r)),
+  createListing: (
+    id: string,
+    body: { experiment_id: string; title: string; summary: string; price_cents: number },
+  ) => post(`/api/projects/${id}/listings`, body).then((r) => json<Listing>(r)),
+  market: () => fetch("/api/market/listings").then((r) => json<Listing[]>(r)),
+  listing: (id: string) => fetch(`/api/market/listings/${id}`).then((r) => json<Listing>(r)),
+  /** CREEM returns the buyer to /market/{id}?license={token}. */
+  buyListing: (id: string) =>
+    post(`/api/market/listings/${id}/checkout`).then((r) => json<{ checkout_url: string; license: string }>(r)),
+  license: (token: string) => fetch(`/api/market/licenses/${token}`).then((r) => json<License>(r)),
 };
