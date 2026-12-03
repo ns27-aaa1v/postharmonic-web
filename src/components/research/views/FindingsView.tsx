@@ -4,11 +4,16 @@ import type { Metric, Project } from "@/lib/research/types";
 import "./FindingsView.css";
 
 /* Chart geometry in CSS px. The svg is drawn at the measured width, so 1 unit is 1px and labels keep their size. */
-const CH = 260; // height of the plot
 const ML = 44; // room for the y-axis labels
 const MR = 92; // gutter to the right of the plot, holds the baseline label
 const MT = 40; // headroom above the tallest bar for its value and delta
 const MB = 10;
+
+/** Plot height follows the window: 32vh, held between 160px and 320px (same as the CSS clamp). */
+const plotHeight = () =>
+  typeof window === "undefined"
+    ? 260
+    : Math.round(Math.min(320, Math.max(160, window.innerHeight * 0.32)));
 
 type Bar = { id: string; title: string; m: Metric };
 
@@ -43,19 +48,25 @@ const fmtTick = (t: number) => (t === 0 ? "0" : t.toFixed(2).replace(/0$/, ""));
 function BarChart({ bars, name }: { bars: Bar[]; name: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState(640);
+  const [ch, setCh] = useState(plotHeight);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const ro = new ResizeObserver(([entry]) => setMeasured(entry.contentRect.width));
     ro.observe(el);
-    return () => ro.disconnect();
+    const onResize = () => setCh(plotHeight());
+    window.addEventListener("resize", onResize);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   const W = Math.max(320, Math.round(measured));
   const x0 = ML;
   const x1 = W - MR;
   const y0 = MT;
-  const y1 = CH - MB;
+  const y1 = ch - MB;
   // The axis always starts at 0 so the gain is drawn at its true size. It tops out at the next quarter above the highest value.
   const top = Math.ceil(Math.max(1, ...bars.map((b) => b.m.value)) * 4) / 4;
   const y = (v: number) => y1 - (v / top) * (y1 - y0);
@@ -68,9 +79,9 @@ function BarChart({ bars, name }: { bars: Bar[]; name: string }) {
   return (
     <div className="ph-chart-plot" ref={ref}>
       <svg
-        viewBox={`0 0 ${W} ${CH}`}
+        viewBox={`0 0 ${W} ${ch}`}
         width={W}
-        height={CH}
+        height={ch}
         role="img"
         aria-label={`${name}: ${bars.map((b) => `${b.id} ${b.m.value.toFixed(3)}`).join(", ")}`}
       >
@@ -115,18 +126,14 @@ function BarChart({ bars, name }: { bars: Bar[]; name: string }) {
                 rx="3"
                 className={isBase ? "base" : undefined}
               />
-              <text
-                x={cx}
-                y={delta == null ? by - 8 : by - 26}
-                textAnchor="middle"
-                className="ph-val"
-              >
+              <text x={cx} y={by - 8} textAnchor="middle" className="ph-val">
                 {b.m.value.toFixed(3)}
               </text>
+              {/* The delta sits above the value label, on the dark ground, never on the bar fill. */}
               {delta != null && (
                 <text
                   x={cx}
-                  y={by - 8}
+                  y={by - 28}
                   textAnchor="middle"
                   className={`ph-delta ${delta >= 0 ? "is-up" : "is-down"}`}
                 >
@@ -229,13 +236,17 @@ export function FindingsView({
       </div>
     );
   const metricName = bars[0]?.m.name ?? "Result";
+  // The seed-noise note is only drawn when an inconclusive verdict's evidence talks about seeds or noise.
+  const seedNote = f.hypotheses.some(
+    (h) => h.verdict === "inconclusive" && /seed|noise/i.test(h.evidence),
+  );
   return (
     <div className="ph-view ph-findings">
       <div className="ph-verdicts">
         {f.hypotheses.map((h) => (
           <article key={h.id} className={`ph-card ph-v-${h.verdict}`}>
             <header>
-              <b>{h.id}</b>
+              <h2 className="ph-vtitle">{h.id}</h2>
               <span className="ph-vchip">{h.verdict}</span>
             </header>
             <p className="ph-htext">{plan?.hypotheses.find((x) => x.id === h.id)?.text}</p>
@@ -244,6 +255,15 @@ export function FindingsView({
             </p>
           </article>
         ))}
+        {run && (
+          <div className="ph-card ph-creem">
+            <header>
+              <b>CREEM</b>
+              <span>credits held, charged, released</span>
+            </header>
+            <CreditsLedger reserved={run.credits_reserved} charged={run.credits_charged ?? null} />
+          </div>
+        )}
       </div>
       <div className="ph-card ph-chart">
         <header>
@@ -251,6 +271,9 @@ export function FindingsView({
           <span>against the base model, axis from 0</span>
         </header>
         <BarChart bars={bars} name={metricName} />
+        {seedNote && (
+          <p className="ph-chart-note">Differences under about 0.01 are within seed noise.</p>
+        )}
       </div>
       <div className="ph-card ph-report">
         <header>
@@ -261,7 +284,7 @@ export function FindingsView({
             <Cited text={para} onOpen={onOpenSource} />
           </p>
         ))}
-        <h4>Next</h4>
+        <h3 className="ph-subhead">Next</h3>
         <ul className="ph-next">
           {f.next_directions.map((d) => {
             const ask = d.replace(/\s*\[S\d+\]/g, "").trim();
@@ -278,15 +301,6 @@ export function FindingsView({
           })}
         </ul>
       </div>
-      {run && (
-        <div className="ph-card ph-creem">
-          <header>
-            <b>CREEM</b>
-            <span>credits held, charged, released</span>
-          </header>
-          <CreditsLedger reserved={run.credits_reserved} charged={run.credits_charged ?? null} />
-        </div>
-      )}
       {f.provenance && (
         <div className="ph-card ph-jobs">
           <header>

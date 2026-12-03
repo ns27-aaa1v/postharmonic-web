@@ -30,6 +30,10 @@ export function RunView({ project, events }: { project: Project; events: RunEven
   const k = Math.min(1, run.gpu_seconds / run.gpu_budget_seconds);
   const C = 2 * Math.PI * 70;
   const est = Object.fromEntries((project.plan?.experiments ?? []).map((e) => [e.id, e]));
+  const jobs = project.findings?.provenance?.jobs ?? [];
+  const jobFor = (id: string) => jobs.find((j) => j.experiment_id === id);
+  // Largest GPU time across experiments: finished bars show their share of it.
+  const maxGpu = Math.max(0, ...run.experiments.map((e) => e.gpu_seconds));
   return (
     <div className="ph-view ph-run">
       <p className="ph-run-cap">
@@ -74,18 +78,38 @@ export function RunView({ project, events }: { project: Project; events: RunEven
       <ol className="ph-lanes">
         {run.experiments.map((e) => {
           const plan = est[e.id];
-          const p = plan
-            ? Math.min(1, e.gpu_seconds / (plan.est_gpu_minutes * 60))
-            : e.status === "done"
-              ? 1
-              : 0;
+          // Running: progress against the planned GPU minutes. Otherwise: share of GPU time.
+          const share = maxGpu > 0 ? e.gpu_seconds / maxGpu : 0;
+          const p =
+            e.status === "running" && plan
+              ? Math.min(1, e.gpu_seconds / (plan.est_gpu_minutes * 60))
+              : e.status === "pending"
+                ? 0
+                : share;
+          const job = jobFor(e.id);
           const m = e.metrics[0];
           return (
             <li key={e.id} className={`ph-lane ph-s-${e.status}`}>
               <span className="ph-lane-id">{e.id}</span>
-              <span className="ph-lane-title">{plan?.title ?? e.id}</span>
-              <span className="ph-bar">
-                <i style={{ width: `${(e.status === "done" ? 1 : p) * 100}%` }} />
+              <span className="ph-lane-names">
+                <span className="ph-lane-title">{plan?.title ?? e.id}</span>
+                {job && (
+                  <span className="ph-lane-cmd">
+                    <span className="ph-lane-cmd-text" title={job.command}>
+                      {job.command}
+                    </span>
+                    <span className={job.exit_code === 0 ? "ph-lane-exit" : "ph-lane-exit is-fail"}>
+                      exit {job.exit_code}
+                    </span>
+                  </span>
+                )}
+              </span>
+              <span
+                className="ph-bar"
+                role="img"
+                aria-label={`${Math.round(p * 100)}% of GPU time`}
+              >
+                <i style={{ width: `${p * 100}%` }} />
               </span>
               <span className="ph-lane-gpu">{(e.gpu_seconds / 60).toFixed(1)} GPU min</span>
               <span className="ph-lane-metric">{m ? `${m.name} ${m.value.toFixed(3)}` : "—"}</span>

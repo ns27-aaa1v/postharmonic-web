@@ -48,7 +48,11 @@ export function Workspace(props: {
         <span className={`ph-status ph-s-${project.status}`} role="status"><i />{project.status}</span>
         <h1 title={project.question}>{project.question}</h1>
         {run && (
-          <div className="ph-meter" aria-label="Credits">
+          <div
+            className="ph-meter"
+            aria-label="Credits"
+            title="Held: set aside when you approve. Charged: what the run used. Released: the rest, returned to your balance."
+          >
             {run.credits_charged == null ? (
               <><span>Held</span><b>{run.credits_reserved}</b><span>credits</span></>
             ) : (

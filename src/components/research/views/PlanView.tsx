@@ -63,11 +63,15 @@ export function PlanView({
   const curve = (x1: number, y1: number, x2: number, y2: number) =>
     `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
   const gpuMinutes = Math.floor(plan.limits.gpu_budget_seconds / 60);
+  const holdsMore = plan.reserve_credits > plan.est_credits;
 
   const cards: ReactNode[] = [
     ...hy.map((h) => (
       <article key={`card-${h.id}`} className="ph-flash ph-flash-h">
-        <span className="ph-flash-id">{h.id} · hypothesis</span>
+        <div className="ph-flash-head">
+          <span className="ph-flash-kind ph-flash-kind-h">Hypothesis</span>
+          <span className="ph-flash-id">{h.id}</span>
+        </div>
         <p>
           <Cited text={h.text} onOpen={onOpenSource} />
         </p>
@@ -75,10 +79,13 @@ export function PlanView({
     )),
     ...ex.map((e) => (
       <article key={`card-${e.id}`} className="ph-flash ph-flash-e">
-        <span className="ph-flash-id">
-          {e.id} · tests {e.hypothesis_id}
-        </span>
-        <h3>{e.title}</h3>
+        <div className="ph-flash-head">
+          <span className="ph-flash-kind ph-flash-kind-e">Experiment</span>
+          <span className="ph-flash-id">
+            {e.id} · tests {e.hypothesis_id}
+          </span>
+        </div>
+        <h2>{e.title}</h2>
         <p>{e.measures}</p>
         <span className="ph-flash-meta">{e.est_gpu_minutes} GPU min</span>
       </article>
@@ -92,9 +99,14 @@ export function PlanView({
           <span>Price</span>
           <b>€{(plan.est_credits / 10).toFixed(2)}</b>
         </div>
-        <small>
-          {plan.est_credits} credits · at most {gpuMinutes} GPU minutes
-        </small>
+        <div className="ph-ticket-note">
+          <small>
+            {plan.est_credits} credits estimated
+            {holdsMore ? ` · up to ${plan.reserve_credits} held while it runs` : ""} · unused
+            credits are released
+          </small>
+          <small>at most {gpuMinutes} GPU minutes</small>
+        </div>
       </header>
 
       <div className="ph-diagram">

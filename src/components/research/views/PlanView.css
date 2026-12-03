@@ -35,17 +35,22 @@
   line-height: 1;
   color: var(--ph-glow);
 }
+.ph-ws .ph-plan .ph-ticket-note {
+  display: grid;
+  gap: 4px;
+}
 .ph-ws .ph-plan .ph-ticket small {
-  max-width: 46ch;
+  max-width: 60ch;
   font-size: 13px;
   line-height: 1.4;
   color: var(--ph-fg-2);
 }
 
-/* Diagram: a box with the SVG's 900 x 600 aspect, HTML labels placed over it. */
+/* Diagram: the SVG's 900 x 600 aspect, capped in height so the flash cards start higher.
+   Width follows from the height cap, so the aspect ratio holds at any window size. */
 .ph-ws .ph-plan .ph-diagram {
   position: relative;
-  width: min(100%, 900px);
+  width: min(100%, 900px, calc(min(50vh, 440px) * 1.5));
   aspect-ratio: 900 / 600;
 }
 .ph-ws .ph-plan .ph-svg {
@@ -61,17 +66,17 @@
   fill: var(--ph-paper);
 }
 
-/* Hypothesis text: beside its node, to the left, wrapping to two or three lines. */
+/* Hypothesis text: beside its node, to the left, wrapping to two or three lines.
+   Its right edge sits at H_X - 22 (about 40% of the width), so 38% never runs off the left. */
 .ph-ws .ph-plan .ph-hlab {
   position: absolute;
-  width: 220px;
+  width: min(220px, 38%);
   transform: translate(-100%, -50%);
   display: grid;
   gap: 4px;
   padding: 8px 10px;
   border-radius: 10px;
-  border: 1px solid var(--ph-line);
-  border-left: 3px solid var(--ph-red);
+  border: 1px solid color-mix(in srgb, var(--ph-red) 45%, transparent);
   background: color-mix(in srgb, var(--ph-night) 90%, transparent);
 }
 .ph-ws .ph-plan .ph-hlab-id {
@@ -87,10 +92,11 @@
   color: var(--ph-fg);
 }
 
-/* Experiment labels: right of their node. */
+/* Experiment labels: right of their node. Their left edge sits at (E_X + 18) / 900, about 64%,
+   so the width is capped at the room left to the right edge; meta lines wrap inside it. */
 .ph-ws .ph-plan .ph-elab {
   position: absolute;
-  width: 290px;
+  width: min(290px, 35.5%);
   transform: translate(0, -50%);
   display: grid;
   gap: 2px;
@@ -157,33 +163,52 @@
   flex-direction: column;
   gap: 8px;
   border-radius: 14px;
-  border: 1px solid var(--ph-line);
-  border-top: 3px solid var(--ph-red);
+  border: 1px solid color-mix(in srgb, var(--ph-red) 45%, transparent);
   background: var(--ph-ink);
   color: var(--ph-fg);
   overflow: hidden;
 }
 .ph-ws .ph-plan .ph-flash-e {
-  border-top-color: var(--ph-glow);
+  border-color: color-mix(in srgb, var(--ph-glow) 45%, transparent);
+}
+.ph-ws .ph-plan .ph-flash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+/* Leading kind label. Red text is a lighter tint: #ee2b47 is too dark for small text on dark. */
+.ph-ws .ph-plan .ph-flash-kind {
+  font-family: var(--ph-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ff6b80;
+}
+.ph-ws .ph-plan .ph-flash-kind-e {
+  color: var(--ph-glow);
 }
 .ph-ws .ph-plan .ph-flash-id {
   font-family: var(--ph-mono);
   font-size: 11.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ph-glow);
+  color: var(--ph-fg-2);
 }
 .ph-ws .ph-plan .ph-flash p {
   margin: 0;
   font-size: 15px;
   line-height: 1.45;
 }
-.ph-ws .ph-plan .ph-flash h3 {
+.ph-ws .ph-plan .ph-flash h2 {
   margin: 0;
   font-family: var(--ph-display);
   font-weight: 600;
   font-size: 18px;
   line-height: 1.25;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ph-fg);
 }
 .ph-ws .ph-plan .ph-flash-meta {
   margin-top: auto;
@@ -195,5 +220,9 @@
 @media (prefers-reduced-motion: reduce) {
   .ph-ws .ph-plan .ph-cite {
     transition: none;
+  }
+  .ph-ws .ph-plan .ph-arc {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }

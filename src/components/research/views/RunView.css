@@ -36,6 +36,45 @@
 .ph-ws .ph-run .ph-lane {
   grid-template-columns: 34px minmax(0, 1.2fr) minmax(0, 1.5fr) 96px 130px 92px;
 }
+.ph-ws .ph-run .ph-lane-names {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ph-ws .ph-run .ph-lane-names .ph-lane-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* command under the title: mono, one line, truncated; exit code at the end */
+.ph-ws .ph-run .ph-lane-cmd {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-family: var(--ph-mono);
+  font-size: 11.5px;
+  color: var(--ph-fg-2);
+}
+.ph-ws .ph-run .ph-lane-cmd-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ph-ws .ph-run .ph-lane-exit {
+  flex: none;
+  color: var(--ph-green);
+}
+.ph-ws .ph-run .ph-lane-exit.is-fail {
+  color: #ff8a98;
+}
+.ph-ws .ph-run .ph-bar {
+  min-width: 0;
+}
 .ph-ws .ph-run .ph-lane-gpu,
 .ph-ws .ph-run .ph-lane-metric {
   font-size: 12px;

@@ -1,12 +1,13 @@
 /* MapView layout and labels. Scoped under .ph-ws .ph-map so these win over research.css. */
 
-/* F3: the map and the source card sit side by side; the card is in normal flow. */
+/* F3/F4: the map and the source card sit side by side; the card is in normal flow.
+   The card column narrows with the window and only stacks below a 620px container. */
 .ph-ws .ph-map {
   container-type: inline-size;
 }
 .ph-ws .ph-map .ph-map-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 32%, 340px);
   gap: 18px;
   height: 100%;
   min-height: 0;
@@ -22,6 +23,7 @@
 .ph-ws .ph-map .ph-map-side {
   min-width: 0;
   min-height: 0;
+  max-height: 100%;
   overflow: auto;
   display: flex;
   flex-direction: column;
@@ -38,11 +40,36 @@
   font-size: 11.5px;
 }
 
+/* F29: the card title is an h2 now; keep the look research.css gives .ph-source h3. */
+.ph-ws .ph-map .ph-source h2 {
+  font-family: var(--ph-display);
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.2;
+  margin: 8px 0 10px;
+}
+
+/* F2: the quoted passage sits above the footer. A tinted block, no coloured side border. */
+.ph-ws .ph-map .ph-quote {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ph-line);
+  font-family: var(--ph-text);
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  color: var(--ph-fg);
+  text-wrap: pretty;
+}
+
 /* F8: the stage keeps the 800x580 viewBox aspect so HTML labels line up with the SVG nodes. */
 .ph-ws .ph-map .ph-stage {
   position: relative;
   flex: none;
   width: 100%;
+  max-width: 100%;
   aspect-ratio: 800 / 580;
   margin: auto 0;
 }
@@ -55,10 +82,7 @@
   position: absolute;
   transform: translateX(-50%);
   display: block;
-  max-width: 150px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  width: max-content;
   pointer-events: none;
   font-family: var(--ph-text);
   font-size: 13px;
@@ -69,7 +93,15 @@
     0 0 6px var(--ph-night),
     0 0 2px var(--ph-night);
 }
+/* F18: node labels wrap to two lines at most, centred under their node. */
 .ph-ws .ph-map .ph-nlabel {
+  max-width: 130px;
+  text-align: center;
+  text-wrap: balance;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--ph-fg-2);
 }
 .ph-ws .ph-map .ph-nlabel.sel {
@@ -84,7 +116,16 @@
   stroke-width: 3;
 }
 .ph-ws .ph-map .ph-qlabel {
+  max-width: 260px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-weight: 600;
+}
+
+/* F25: the orbit rings are decoration only; keep them faint. */
+.ph-ws .ph-map .ph-orbit {
+  opacity: 0.5;
 }
 
 /* F21/F22: legend in flow, with the ghost caption. */
@@ -140,8 +181,8 @@
   line-height: 1.45;
 }
 
-/* F3: narrow containers stack the card below the map. */
-@container (max-width: 760px) {
+/* F4: only containers narrower than 620px stack the card below the map. */
+@container (max-width: 620px) {
   .ph-ws .ph-map .ph-map-grid {
     grid-template-columns: minmax(0, 1fr);
     height: auto;

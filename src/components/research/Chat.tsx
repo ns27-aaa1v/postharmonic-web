@@ -110,9 +110,16 @@ export function Chat({
                   <div><dt>Hold</dt><dd>{plan.reserve_credits} credits</dd></div>
                 </dl>
                 {status === "planned" && !shortfall && (
-                  <Button size="lg" className="ph-approve" onClick={onApprove} disabled={approving}>
-                    {approving ? "Starting the run…" : `Approve and run · ${eur(plan.est_credits)}`}
-                  </Button>
+                  <>
+                    <Button size="lg" className="ph-approve" onClick={onApprove} disabled={approving}>
+                      {approving ? "Starting the run…" : `Approve and run · ${eur(plan.est_credits)}`}
+                    </Button>
+                    {plan.reserve_credits > plan.est_credits && (
+                      <p className="ph-approve-note">
+                        Holds up to {plan.reserve_credits} credits while it runs; you pay for what it uses and the rest is released.
+                      </p>
+                    )}
+                  </>
                 )}
                 {shortfall && (
                   <div className="ph-short">
@@ -128,7 +135,7 @@ export function Chat({
 
         {run && (
           <You>
-            <CheckIcon className="ph-inline" /> Approved. {run.credits_reserved} credits held.
+            <CheckIcon className="ph-inline" /> Approved. Up to {run.credits_reserved} credits held until the run ends.
           </You>
         )}
 
@@ -204,7 +211,7 @@ export function Chat({
           placeholder={busy ? "You can ask a new question when this run ends" : "Ask a follow-up or a new question"}
           aria-label="Research question"
           aria-describedby="ph-hint"
-          disabled={busy && !!demo}
+          disabled={busy}
           rows={2}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {

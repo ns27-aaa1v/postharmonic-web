@@ -57,6 +57,7 @@ export function Canvas({
             }}
             data-tab={t}
           >
+            <kbd className="ph-key" aria-hidden="true">{i + 1}</kbd>
             {t}
             {t === "watch" && project.watch.hits.length > 0 && <span className="ph-count-badge">{project.watch.hits.length}</span>}
           </button>

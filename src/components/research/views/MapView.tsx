@@ -9,13 +9,21 @@ const CY = 290;
 /** Placeholder slots shown while the project is still mapping. */
 const GHOSTS = 3;
 
-/** A short on-canvas name: the part before a colon, else the first four words. */
+const STOP_WORDS = new Set(["of", "for", "the", "a", "an", "in", "on", "with", "and"]);
+
+/**
+ * A short on-canvas name: the part before a colon when it is short, else the first
+ * three words with any trailing stop-words dropped. The full title sits in the title attribute.
+ */
 function shortTitle(title: string): string {
   const t = title.trim();
-  const head = (t.split(":")[0] ?? "").trim();
-  if (head && head !== t && head.length <= 28) return head;
-  const words = t.split(/\s+/);
-  return words.length > 4 ? `${words.slice(0, 4).join(" ")}…` : t;
+  const head = t.includes(":") ? (t.split(":")[0] ?? "").trim() : "";
+  if (head && head.length <= 22) return head;
+  const words = t.split(/\s+/).slice(0, 3);
+  while (words.length > 1 && STOP_WORDS.has((words[words.length - 1] ?? "").toLowerCase())) {
+    words.pop();
+  }
+  return words.join(" ");
 }
 
 function shortQuestion(q: string): string {
@@ -51,6 +59,10 @@ export function MapView({
   };
   const failedMapping =
     project.status === "failed" && (count === 0 || /map/i.test(project.failure?.stage ?? ""));
+  const quote = sel?.quote.trim() ?? "";
+  const quoteChecked = quote !== "" && sel?.quote_verified === true;
+  // "Key numbers" only when the text actually holds figures; otherwise it is prose.
+  const keyLabel = sel && /\d/.test(sel.key_numbers) ? "Key numbers" : "Takeaway";
   useEffect(() => {
     if (!selectedId && project.sources.length) onSelect(project.sources[0].id);
   }, [project.sources, selectedId, onSelect]);
@@ -178,7 +190,7 @@ export function MapView({
         <aside className="ph-map-side">
           {failedMapping && (
             <article className="ph-card ph-source ph-failed" role="alert">
-              <h3>Mapping stopped</h3>
+              <h2>Mapping stopped</h2>
               {project.failure?.service && (
                 <p className="ph-fail-service">{project.failure.service}</p>
               )}
@@ -193,7 +205,7 @@ export function MapView({
                   {new URL(sel.url).hostname}
                 </a>
               </header>
-              <h3>{sel.title}</h3>
+              <h2>{sel.title}</h2>
               <dl>
                 <div>
                   <dt>Claim</dt>
@@ -204,13 +216,14 @@ export function MapView({
                   <dd>{sel.method}</dd>
                 </div>
                 <div>
-                  <dt>Key numbers</dt>
+                  <dt>{keyLabel}</dt>
                   <dd>{sel.key_numbers}</dd>
                 </div>
               </dl>
+              {quote && <blockquote className="ph-quote">“{quote}”</blockquote>}
               <footer>
-                <span className={sel.quote_verified ? "ok" : ""}>
-                  {sel.quote_verified ? "Quote checked in the text" : "Read from the abstract"}
+                <span className={quoteChecked ? "ok" : ""}>
+                  {quoteChecked ? "Quote checked in the text" : "Read from the abstract"}
                 </span>
                 <span>Relevance {sel.relevance ?? "–"}/10</span>
               </footer>

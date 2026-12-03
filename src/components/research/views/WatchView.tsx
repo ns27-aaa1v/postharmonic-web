@@ -19,6 +19,11 @@ function formatDate(iso: string): { label: string; dateTime: string } {
   };
 }
 
+const FOUND_BY: Record<WatchHit["found_by"], string> = {
+  monitor: "New paper · found by the monitor",
+  search: "Recent paper · found by search",
+};
+
 export function WatchView({ project, onAsk }: { project: Project; onAsk: (q: string) => void }) {
   const w = project.watch;
   if (w.status === "off")
@@ -30,11 +35,6 @@ export function WatchView({ project, onAsk }: { project: Project; onAsk: (q: str
   const live = w.status === "active";
   return (
     <div className="ph-view ph-watch">
-      <div className="ph-pulse" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </div>
       <p className="ph-watch-eyebrow">
         <span className={live ? "ph-watch-dot is-live" : "ph-watch-dot"} aria-hidden="true" />
         Keenable Monitor
@@ -47,19 +47,17 @@ export function WatchView({ project, onAsk }: { project: Project; onAsk: (q: str
           const date = h.published_at ? formatDate(h.published_at) : null;
           return (
             <li key={h.id} className="ph-card">
-              <span className="ph-tag">
-                {h.found_by === "monitor" ? "New · monitor" : "Recent · search"}
-              </span>
+              <span className="ph-tag">{FOUND_BY[h.found_by] ?? FOUND_BY.search}</span>
               {date && (
                 <time className="ph-watch-date" dateTime={date.dateTime}>
                   {date.label}
                 </time>
               )}
-              <h3>
+              <h2>
                 <a href={h.url} target="_blank" rel="noreferrer" className="ph-watch-title">
                   {h.title}
                 </a>
-              </h3>
+              </h2>
               <p>{h.relevance_note}</p>
               <button
                 type="button"

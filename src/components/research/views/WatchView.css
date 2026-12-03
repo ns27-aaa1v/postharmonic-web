@@ -1,5 +1,5 @@
 /* Watch view overrides. Scoped under .ph-ws so they beat the generic rules in research.css
-   (.ph-watch p, .ph-tag, .ph-watch h3). */
+   (.ph-watch p, .ph-tag, .ph-watch h3 - the hit titles are now h2, so that rule no longer applies). */
 
 /* Headline: research.css sets 28px on .ph-watch-lead, but `.ph-watch p` (0,1,1) beats it,
    so it rendered at 14px. This selector (0,4,0) wins. */
@@ -37,6 +37,7 @@
   background: var(--ph-green);
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--ph-green) 60%, transparent);
 }
+/* The live dot is the only motion in this view */
 @media (prefers-reduced-motion: no-preference) {
   .ph-ws .ph-watch .ph-watch-dot.is-live {
     animation: ph-watch-live 1.8s ease-out infinite;
@@ -52,11 +53,14 @@
   }
 }
 
-/* Tag: raise above the 11px floor */
+/* Tag: raise above the 11px floor, lighter red for contrast on the dark card
+   (#ee2b47 measured 3.6:1; #ff6b80 is >= 4.5:1 on #252735), sentence case. */
 .ph-ws .ph-watch .ph-tag {
   display: inline-block;
   font-size: 11.5px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: #ff6b80;
 }
 
 /* Published date, shown next to the tag */
@@ -67,8 +71,17 @@
   color: var(--ph-fg-2);
 }
 
+/* Hit titles: h2 at the old h3 size (research.css no longer reaches them) */
+.ph-ws .ph-view.ph-watch h2 {
+  margin: 6px 0;
+  font-family: var(--ph-display);
+  font-weight: 600;
+  font-size: 19px;
+  line-height: 1.3;
+}
+
 /* Title link */
-.ph-ws .ph-watch h3 .ph-watch-title {
+.ph-ws .ph-watch h2 .ph-watch-title {
   color: var(--ph-fg);
   text-decoration: none;
   background-image: linear-gradient(currentColor, currentColor);
@@ -77,18 +90,13 @@
   background-position: 0 100%;
   transition: background-size 0.2s var(--ph-ease);
 }
-.ph-ws .ph-watch h3 .ph-watch-title:hover {
+.ph-ws .ph-watch h2 .ph-watch-title:hover {
   background-size: 100% 1px;
 }
-.ph-ws .ph-watch h3 .ph-watch-title:focus-visible {
+.ph-ws .ph-watch h2 .ph-watch-title:focus-visible {
   outline: 2px solid var(--ph-glow);
   outline-offset: 3px;
   border-radius: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ph-ws .ph-watch h3 .ph-watch-title {
-    transition: none;
-  }
 }
 
 /* Follow-up: a real button, styled as a secondary action */
@@ -119,8 +127,12 @@
   outline: 2px solid var(--ph-glow);
   outline-offset: 2px;
 }
+
 @media (prefers-reduced-motion: reduce) {
+  .ph-ws .ph-watch li,
+  .ph-ws .ph-watch h2 .ph-watch-title,
   .ph-ws .ph-watch .ph-watch-follow {
+    animation: none;
     transition: none;
   }
 }

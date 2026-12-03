@@ -1,5 +1,36 @@
 /* Findings view. Everything is scoped under .ph-ws so these rules win over the matching ones in research.css. */
 
+/* Verdicts and the CREEM ledger share one row; the row wraps to a column on narrow views. */
+.ph-ws .ph-findings .ph-verdicts {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.ph-ws .ph-verdicts p,
+.ph-ws .ph-report p {
+  text-wrap: pretty;
+}
+.ph-ws .ph-findings h2,
+.ph-ws .ph-findings h3 {
+  text-wrap: balance;
+}
+
+/* Card headings keep the look of the old <b> labels; the tags are h2 for verdicts and h3 for "Next". */
+.ph-ws .ph-vtitle {
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--ph-glow);
+}
+.ph-ws .ph-subhead {
+  margin: 12px 0 15px;
+  font-family: var(--ph-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ph-fg-2);
+}
+
 /* Chart: full width of the view, labels at 12px or more (1 unit = 1px, see BarChart). */
 .ph-ws .ph-findings .ph-chart {
   grid-column: 1 / -1;
@@ -12,6 +43,12 @@
   width: 100%;
   height: auto;
   overflow: visible;
+}
+.ph-ws .ph-chart-note {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--ph-fg-2);
 }
 .ph-ws .ph-grid {
   stroke: var(--ph-line);
@@ -97,10 +134,7 @@
   outline-offset: 2px;
 }
 
-/* Report: headings at 11.5px or more, next directions are buttons that start a follow-up. */
-.ph-ws .ph-report h4 {
-  font-size: 11.5px;
-}
+/* Next directions are buttons that start a follow-up. */
 .ph-ws .ph-ask {
   padding: 2px 0;
   background: none;
@@ -131,7 +165,7 @@
   gap: 4px 6px;
 }
 
-/* CREEM: the credits ledger for the run. */
+/* CREEM: the credits ledger for the run. Rows stack (name and amount, then the note) so they fit a verdict-width card. */
 .ph-ws .ph-creem-rows {
   display: grid;
   gap: 8px;
@@ -139,9 +173,9 @@
 }
 .ph-ws .ph-creem-row {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--ph-line);
@@ -157,16 +191,22 @@
   transform: none;
 }
 .ph-ws .ph-creem-name {
+  grid-column: 1;
+  grid-row: 1;
   font-family: var(--ph-display);
   font-weight: 600;
   font-size: 16px;
 }
 .ph-ws .ph-creem-note {
+  grid-column: 1 / -1;
+  grid-row: 2;
   font-size: 12.5px;
   line-height: 1.35;
   color: var(--ph-fg-2);
 }
 .ph-ws .ph-creem-amt {
+  grid-column: 2;
+  grid-row: 1;
   font-family: var(--ph-display);
   font-weight: 600;
   font-size: 20px;
