@@ -1,5 +1,6 @@
 import { SearchIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Fold } from "@/components/research/Fold";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
@@ -260,28 +261,15 @@ export function WatchView({ project, onAsk }: { project: Project; onAsk: (q: str
                 );
               })}
             </ul>
-            <section className="rounded-xl border border-border bg-card p-4 animate-in fade-in slide-in-from-bottom-2 animation-duration-300 fill-mode-backwards motion-reduce:animate-none">
-              <h3 className="text-xs text-muted-foreground">What the monitor watches</h3>
-              <p className="mt-1.5 text-sm text-balance">{project.question}</p>
-              <dl className="mt-4 grid grid-cols-2 gap-3">
-                <div>
-                  <dt className="text-xs text-muted-foreground">Found by the monitor</dt>
-                  <dd className="font-mono text-lg tabular-nums">
-                    {w.hits.filter((h) => h.found_by === "monitor").length}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Found by search</dt>
-                  <dd className="font-mono text-lg tabular-nums">
-                    {w.hits.filter((h) => h.found_by === "search").length}
-                  </dd>
-                </div>
-              </dl>
-              <p className="mt-3 text-xs text-muted-foreground text-pretty">
-                New work that bears on your result appears here with a follow-up you can start in
-                one click.
-              </p>
-            </section>
+            <Fold label="What the monitor watches">
+              <div className="pt-1 pb-2 pl-[22px]">
+                <p className="text-sm text-balance">{project.question}</p>
+                <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+                  {w.hits.filter((h) => h.found_by === "monitor").length} found by the monitor ·{" "}
+                  {w.hits.filter((h) => h.found_by === "search").length} found by search
+                </p>
+              </div>
+            </Fold>
           </div>
         </div>
       )}

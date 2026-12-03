@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
+import { Fold } from "@/components/research/Fold";
 import { ChartContainer } from "@/components/ui/chart";
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
+import { eventLine } from "@/lib/research/events";
 import type { Project, RunEvent } from "@/lib/research/types";
 
-const LOG_ROWS = 10;
 const LOSS_RE = /loss\s+([\d.]+)/i;
 const ACC_RE = /accuracy\s+([\d.]+)/i;
 const EXP_RE = /\b(E\d+)\b/;
@@ -130,7 +131,10 @@ export function RunView({ project, events }: { project: Project; events: RunEven
 
   const gpuFraction =
     run.gpu_budget_seconds > 0 ? Math.min(1, run.gpu_seconds / run.gpu_budget_seconds) : 0;
-  const tail = events.slice(-LOG_ROWS);
+  const current = bars.find((b) => b.status === "running");
+  const doneCount = bars.filter((b) => b.status === "done").length;
+  const lastEvent = events.at(-1);
+  const failedJobs = jobs.filter((j) => j.exit_code !== 0).length;
 
   // Live series, built from the events in order. Each loss point is tagged
   // with its experiment; the latest experiment is the one drawn in brand.
@@ -162,9 +166,29 @@ export function RunView({ project, events }: { project: Project; events: RunEven
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          Claude Code in a Boat VM · jobs on a Verda H100
-        </p>
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-sm font-medium">
+            {live && <Spinner className="size-3.5" />}
+            {current ? (
+              <span className="truncate">
+                <span className="mr-2 font-mono text-xs font-normal text-muted-foreground">
+                  {current.id}
+                </span>
+                {current.title}
+              </span>
+            ) : run.status === "failed" ? (
+              "The run stopped"
+            ) : live ? (
+              "Getting the next job ready"
+            ) : (
+              `All ${bars.length} experiments finished`
+            )}
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+            {live ? `${doneCount} of ${bars.length} done · ` : ""}Claude Code in a Boat VM · jobs on
+            a Verda H100
+          </p>
+        </div>
         <div className="flex items-center gap-3 text-xs tabular-nums">
           <span>
             {(run.gpu_seconds / 60).toFixed(1)} / {(run.gpu_budget_seconds / 60).toFixed(1)} GPU min
@@ -178,49 +202,52 @@ export function RunView({ project, events }: { project: Project; events: RunEven
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard title="Training loss" value={lossNow?.toFixed(3)}>
-          {lossPts.length < 1 ? (
-            <Waiting text="Waiting for the first loss…" />
-          ) : (
-            <ChartContainer config={{}} className="aspect-auto h-[160px] w-full">
-              <LineChart data={lossRows} margin={CHART_MARGIN}>
-                <CartesianGrid vertical={false} stroke="var(--line)" />
-                <XAxis
-                  type="number"
-                  dataKey="t"
-                  domain={[0, axis]}
-                  tickFormatter={fmt}
-                  tickCount={4}
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={6}
-                />
-                <YAxis
-                  domain={[0, "auto"]}
-                  tickFormatter={(v: number) => v.toFixed(2)}
-                  tickLine={false}
-                  axisLine={false}
-                  width={40}
-                />
-                {lossExps.map((exp) => {
-                  const c = exp === activeExp ? "var(--brand)" : "var(--ink-3)";
-                  return (
-                    <Line
-                      key={exp}
-                      dataKey={exp}
-                      stroke={c}
-                      strokeWidth={1.5}
-                      connectNulls
-                      dot={{ r: 2.5, fill: c, strokeWidth: 0 }}
-                      isAnimationActive={false}
-                    />
-                  );
-                })}
-              </LineChart>
-            </ChartContainer>
-          )}
-        </ChartCard>
+      <div className="order-1 grid gap-4 lg:grid-cols-2">
+        {/* real runs report loss only when the training job logs it: no empty chart after the end */}
+        {(live || lossPts.length > 0) && (
+          <ChartCard title="Training loss" value={lossNow?.toFixed(3)}>
+            {lossPts.length < 1 ? (
+              <Waiting text="Waiting for the first loss…" />
+            ) : (
+              <ChartContainer config={{}} className="aspect-auto h-[160px] w-full">
+                <LineChart data={lossRows} margin={CHART_MARGIN}>
+                  <CartesianGrid vertical={false} stroke="var(--line)" />
+                  <XAxis
+                    type="number"
+                    dataKey="t"
+                    domain={[0, axis]}
+                    tickFormatter={fmt}
+                    tickCount={4}
+                    tickLine={false}
+                    axisLine={false}
+                    tickMargin={6}
+                  />
+                  <YAxis
+                    domain={[0, "auto"]}
+                    tickFormatter={(v: number) => v.toFixed(2)}
+                    tickLine={false}
+                    axisLine={false}
+                    width={40}
+                  />
+                  {lossExps.map((exp) => {
+                    const c = exp === activeExp ? "var(--brand)" : "var(--ink-3)";
+                    return (
+                      <Line
+                        key={exp}
+                        dataKey={exp}
+                        stroke={c}
+                        strokeWidth={1.5}
+                        connectNulls
+                        dot={{ r: 2.5, fill: c, strokeWidth: 0 }}
+                        isAnimationActive={false}
+                      />
+                    );
+                  })}
+                </LineChart>
+              </ChartContainer>
+            )}
+          </ChartCard>
+        )}
 
         <ChartCard title="Accuracy so far" value={accNow != null ? accNow.toFixed(3) : undefined}>
           {accPts.length === 0 ? (
@@ -381,57 +408,65 @@ export function RunView({ project, events }: { project: Project; events: RunEven
         </div>
       </section>
 
-      <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
-        <div className="flex items-center justify-between border-b border-border px-4 py-2.5 text-xs text-muted-foreground">
-          <span>Agent log</span>
-          {live && <Spinner className="size-3" />}
-        </div>
-        <div className="flex flex-col gap-1.5 p-4">
-          {tail.map((e) => (
-            <div
-              key={e.seq}
-              className="grid grid-cols-[56px_minmax(0,1fr)] gap-3 animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out fill-mode-both motion-reduce:animate-none"
-            >
-              <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                {fmt(at(e.ts))}
-              </span>
-              <span
-                className={`break-words font-mono text-xs ${e.type === "metric" ? "text-foreground" : "text-muted-foreground"}`}
-              >
-                {e.message}
-              </span>
+      <div className="order-2 flex min-w-0 flex-col gap-1 border-t border-border pt-3">
+        {events.length > 0 && (
+          <Fold
+            label={
+              live && lastEvent ? (
+                <>
+                  Agent log
+                  <span className="ml-3 font-mono">{eventLine(lastEvent)}</span>
+                </>
+              ) : (
+                "Agent log"
+              )
+            }
+            meta={`${events.length} lines`}
+          >
+            <div className="my-2 flex max-h-72 flex-col gap-1.5 overflow-y-auto rounded-xl border border-border bg-card p-4">
+              {events.map((e) => (
+                <div key={e.seq} className="grid grid-cols-[56px_minmax(0,1fr)] gap-3">
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                    {fmt(at(e.ts))}
+                  </span>
+                  <span
+                    className={`break-words font-mono text-xs ${e.type === "metric" ? "text-foreground" : "text-muted-foreground"}`}
+                  >
+                    {eventLine(e)}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
-          Every number traces to a job · exit codes in Findings
-        </p>
-      </section>
+          </Fold>
+        )}
 
-      {jobs.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-muted-foreground">Jobs</h2>
-          <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-            {jobs.map((j) => (
-              <div
-                key={j.job_id}
-                className="grid grid-cols-[3.5rem_minmax(0,1fr)_4.5rem_6rem] items-center gap-4 px-4 py-2.5 text-xs transition-[transform,background-color] duration-150 ease-out hover:bg-muted/50 hover:scale-[1.01] motion-reduce:transition-none motion-reduce:hover:scale-100"
-              >
-                <span className="font-mono text-muted-foreground">{j.job_id}</span>
-                <span className="truncate font-mono text-foreground">{j.command}</span>
-                <span
-                  className={`font-mono tabular-nums ${j.exit_code === 0 ? "text-green" : "text-red"}`}
+        {jobs.length > 0 && (
+          <Fold
+            label="Jobs behind the numbers"
+            meta={`${jobs.length} ${jobs.length === 1 ? "job" : "jobs"} · ${failedJobs ? `${failedJobs} failed` : "all exit 0"}`}
+          >
+            <div className="my-2 divide-y divide-border overflow-hidden rounded-xl border border-border">
+              {jobs.map((j) => (
+                <div
+                  key={j.job_id}
+                  className="grid grid-cols-[3.5rem_minmax(0,1fr)_4.5rem_6rem] items-center gap-4 px-4 py-2.5 text-xs transition-[transform,background-color] duration-150 ease-out hover:bg-muted/50 hover:scale-[1.01] motion-reduce:transition-none motion-reduce:hover:scale-100"
                 >
-                  exit {j.exit_code}
-                </span>
-                <span className="text-right tabular-nums text-muted-foreground">
-                  {(j.gpu_seconds / 60).toFixed(1)} GPU min
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+                  <span className="font-mono text-muted-foreground">{j.job_id}</span>
+                  <span className="truncate font-mono text-foreground">{j.command}</span>
+                  <span
+                    className={`font-mono tabular-nums ${j.exit_code === 0 ? "text-green" : "text-red"}`}
+                  >
+                    exit {j.exit_code}
+                  </span>
+                  <span className="text-right tabular-nums text-muted-foreground">
+                    {(j.gpu_seconds / 60).toFixed(1)} GPU min
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Fold>
+        )}
+      </div>
     </div>
   );
 }

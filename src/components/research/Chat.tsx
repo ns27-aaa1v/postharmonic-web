@@ -1,18 +1,23 @@
 import {
   ArrowUpIcon,
+  CheckIcon,
   ChevronRightIcon,
   FileTextIcon,
   ListChecksIcon,
   PlayIcon,
   RadarIcon,
   SearchIcon,
+  XIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
-import type { Project, RunEvent, Shortfall, Source } from "@/lib/research/types";
+import { beats, eventLine } from "@/lib/research/events";
+import type { Metric, Project, Run, RunEvent, Shortfall, Source } from "@/lib/research/types";
 import { type Attachment, AttachmentChips, Connectors } from "./Connectors";
 import { paragraphs, stripRefs } from "./cite";
+import { Fold } from "./Fold";
 
 const eur = (credits: number) => `€${(credits / 10).toFixed(2)}`;
 /** "LoRA: Low-Rank Adaptation…" → "LoRA"; long titles keep their first three words. */
@@ -68,6 +73,166 @@ function Activity({
       </span>
       <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
     </button>
+  );
+}
+
+/** One experiment as a single line that resolves in place: running, then its headline metric. */
+function ExperimentLine({
+  id,
+  title,
+  run,
+  events,
+}: {
+  id: string;
+  title?: string;
+  run: Run;
+  events: RunEvent[];
+}) {
+  const x = run.experiments.find((e) => e.id === id);
+  const failed = x?.status === "failed";
+  const done = !failed && (x?.status === "done" || run.status === "done");
+  const m = x?.metrics[0];
+  const delta = m?.baseline == null ? null : m.value - m.baseline;
+  const last = events.at(-1);
+  return (
+    <Collapsible className="animate-in fade-in slide-in-from-bottom-1 duration-300 ease-out fill-mode-backwards motion-reduce:animate-none">
+      <CollapsibleTrigger
+        disabled={events.length === 0}
+        className="group flex w-full flex-wrap items-center gap-x-2 rounded-md py-0.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ExperimentRow id={id} title={title} failed={failed} done={done} m={m} delta={delta} />
+        {!done && !failed && last && (
+          // a new line every few seconds would flood the chat's polite live region
+          <span
+            aria-live="off"
+            className="w-full truncate pl-[22px] text-xs text-muted-foreground group-data-[panel-open]:hidden"
+          >
+            {eventLine(last)}
+          </span>
+        )}
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <Steps events={events} />
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+function Steps({ events }: { events: RunEvent[] }) {
+  return (
+    <ol className="mt-1 mb-2 ml-[6px] space-y-1 border-l border-border pl-3.5 font-mono text-xs text-muted-foreground">
+      {events.map((e) => (
+        <li key={e.seq} className="break-words">
+          {eventLine(e)}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ExperimentRow({
+  id,
+  title,
+  failed,
+  done,
+  m,
+  delta,
+}: {
+  id: string;
+  title?: string;
+  failed: boolean;
+  done: boolean;
+  m?: Metric;
+  delta: number | null;
+}) {
+  return (
+    <>
+      <span className="grid size-3.5 shrink-0 place-items-center">
+        {failed ? (
+          <XIcon className="size-3.5 text-red" />
+        ) : done ? (
+          <CheckIcon className="size-3.5 text-muted-foreground" />
+        ) : (
+          <Spinner className="size-3.5" />
+        )}
+      </span>
+      <span className="font-mono text-xs text-muted-foreground">{id}</span>
+      <span className="min-w-0 flex-1 truncate">{title ?? "Experiment"}</span>
+      <span className="shrink-0 font-mono text-xs tabular-nums">
+        {failed ? (
+          <span className="text-red">failed</span>
+        ) : m ? (
+          <>
+            <span className="text-muted-foreground">{m.name.replace(/_/g, " ")} </span>
+            {m.value.toFixed(3)}
+            {delta != null && (
+              <span className="ml-1.5 text-green">
+                {delta >= 0 ? "+" : "-"}
+                {Math.abs(delta).toFixed(3)}
+              </span>
+            )}
+          </>
+        ) : (
+          <span className="text-muted-foreground">{done ? "done" : "running"}</span>
+        )}
+      </span>
+    </>
+  );
+}
+
+/** A run in the conversation: experiments and problems as lines, the rest folded between them. */
+function RunBeats({ project, events }: { project: Project; events: RunEvent[] }) {
+  const run = project.run;
+  if (!run) return null;
+  const list = beats(events, run);
+  const live = run.status === "starting" || run.status === "running";
+  if (list.length === 0) return null;
+  return (
+    <div className="space-y-1.5">
+      {list.map((b, i) => {
+        if (b.kind === "experiment")
+          return (
+            <ExperimentLine
+              key={b.key}
+              id={b.id}
+              title={project.plan?.experiments.find((p) => p.id === b.id)?.title}
+              run={run}
+              events={b.events}
+            />
+          );
+        if (b.kind === "note")
+          return (
+            <p
+              key={b.key}
+              className={b.event.type === "deviation" ? "text-sm" : "text-sm text-red"}
+            >
+              {b.event.type === "deviation" && (
+                <span className="text-muted-foreground">Changed the plan: </span>
+              )}
+              {b.event.message}
+            </p>
+          );
+        const n = b.events.length;
+        const steps = `${n} ${n === 1 ? "step" : "steps"}`;
+        const current = live && i === list.length - 1;
+        return (
+          <Fold
+            key={b.key}
+            live={current}
+            label={
+              current ? (
+                <span aria-live="off">{eventLine(b.events[n - 1])}</span>
+              ) : (
+                `Worked through ${steps}`
+              )
+            }
+            meta={current ? steps : undefined}
+          >
+            <Steps events={b.events} />
+          </Fold>
+        );
+      })}
+    </div>
   );
 }
 
@@ -201,12 +366,13 @@ export function Chat({
         {run && <You>Approved. Up to {run.credits_reserved} credits held.</You>}
 
         {run && (
-          <Agent live={status === "running"}>
+          <Agent>
             <p>
               {done
                 ? `All ${run.experiments.length} experiments finished in ${gpuMin} GPU minutes.`
-                : `Running on an H100: ${finished} of ${run.experiments.length} experiments done, ${gpuMin} GPU minutes so far.`}
+                : `Running the plan on an H100, one experiment at a time.`}
             </p>
+            <RunBeats project={project} events={events} />
             <Activity
               icon={<PlayIcon />}
               title={done ? "Ran the experiments" : "Running the experiments"}

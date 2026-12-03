@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { shortName } from "@/components/research/Chat";
+import { Fold } from "@/components/research/Fold";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -317,32 +318,35 @@ export function MapView({
               key={sel.id}
               className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 lg:sticky lg:top-0 self-start animate-in fade-in slide-in-from-bottom-2 animation-duration-300 ease-out fill-mode-backwards motion-reduce:animate-none"
             >
-              <p className="text-xs text-muted-foreground">Selected source</p>
-              <div className="flex items-baseline gap-2 text-xs text-muted-foreground">
-                <span className="font-mono tabular-nums">{sel.id}</span>
-                <span className="truncate">{hostOf(sel.url)}</span>
+              <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                <span className="truncate">
+                  <span className="mr-2 font-mono tabular-nums">{sel.id}</span>
+                  {hostOf(sel.url)}
+                </span>
+                {sel.relevance != null && <RelevanceBar value={sel.relevance} />}
               </div>
               <h2 className="line-clamp-3 text-sm font-medium">{sel.title}</h2>
-              <div className="flex flex-col gap-3">
-                <Block label="Claim" value={sel.claim} />
-                <Block label="Method" value={sel.method} />
-                <Block label={keyLabel} value={sel.key_numbers} />
-              </div>
-              {quote && (
-                <div className="flex flex-col gap-1.5">
-                  <blockquote className="rounded-md bg-muted p-3 text-sm italic">
-                    {quote}
-                  </blockquote>
-                  {sel.quote_verified && (
-                    <span className="text-xs text-green">Quote checked in the text</span>
+              <p className="text-sm text-pretty">{sel.claim}</p>
+              <Block label={keyLabel} value={sel.key_numbers} />
+              <Fold label={quote ? "Method and quote" : "Method"}>
+                <div className="flex flex-col gap-3 pt-2 pb-1">
+                  <p className="text-sm text-muted-foreground">{sel.method}</p>
+                  {quote && (
+                    <div className="flex flex-col gap-1.5">
+                      <blockquote className="rounded-md bg-muted p-3 text-sm italic">
+                        {quote}
+                      </blockquote>
+                      {sel.quote_verified && (
+                        <span className="text-xs text-green">Quote checked in the text</span>
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
+              </Fold>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <Badge variant="outline">
                   {sel.read_depth === "full" ? "read in full" : "abstract only"}
                 </Badge>
-                {sel.relevance != null && <RelevanceBar value={sel.relevance} />}
                 <Button
                   variant="outline"
                   size="sm"

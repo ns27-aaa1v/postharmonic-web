@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { Cited, paragraphs, stripRefs } from "@/components/research/cite";
+import { Fold } from "@/components/research/Fold";
 import { eur } from "@/components/research/Workspace";
 import { Button } from "@/components/ui/button";
 import {
@@ -138,6 +139,7 @@ export function FindingsView({
   const charged = run?.credits_charged ?? null;
   const released = charged == null ? null : held - charged;
   const pct = held > 0 && charged != null ? Math.min(100, (charged / held) * 100) : 0;
+  const report = paragraphs(f.report_md);
 
   return (
     <div className="flex flex-col gap-8">
@@ -281,38 +283,42 @@ export function FindingsView({
       )}
 
       {run && (
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-          <span className="text-xs text-muted-foreground">Credits · CREEM</span>
-          <CreditsSplit pct={pct} />
+        <div className="order-1 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4 text-xs tabular-nums text-muted-foreground">
+          <span>Credits · CREEM</span>
+          <div className="w-40">
+            <CreditsSplit pct={pct} />
+          </div>
           {charged == null ? (
-            <span className="text-xs text-muted-foreground">Charging when the run ends</span>
+            <span>Charging when the run ends</span>
           ) : (
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs tabular-nums text-muted-foreground">
-              <span>
-                Held {held} · {eur(held)}
-              </span>
+            <span>
               <span className="font-medium text-foreground">
-                Charged {charged} · {eur(charged)}
-              </span>
-              <span>
-                Released {released} · {eur(released ?? 0)}
-              </span>
-            </div>
+                {eur(charged)} charged ({charged} credits)
+              </span>{" "}
+              · {released} of {held} held released
+            </span>
           )}
         </div>
       )}
 
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-3">
-          {paragraphs(f.report_md).map((para, i) => (
-            <p
-              key={para.slice(0, 40)}
-              className={cn("max-w-prose text-sm leading-relaxed", FADE)}
-              style={enterDelay(i * 60)}
-            >
+          {report.slice(0, 1).map((para) => (
+            <p key={para.slice(0, 40)} className={cn("max-w-prose text-sm leading-relaxed", FADE)}>
               <Cited text={para} onOpen={onOpenSource} />
             </p>
           ))}
+          {report.length > 1 && (
+            <Fold label="Read the full report" meta={`${report.length - 1} more paragraphs`}>
+              <div className="flex flex-col gap-3 pt-2">
+                {report.slice(1).map((para) => (
+                  <p key={para.slice(0, 40)} className="max-w-prose text-sm leading-relaxed">
+                    <Cited text={para} onOpen={onOpenSource} />
+                  </p>
+                ))}
+              </div>
+            </Fold>
+          )}
         </div>
         {f.next_directions.length > 0 && (
           <div className="flex flex-col items-start gap-2">
