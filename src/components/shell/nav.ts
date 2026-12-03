@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react";
+import { type LucideIcon, PlayIcon, SparklesIcon } from "lucide-react";
 import type { FileRoutesByTo } from "@/routeTree.gen";
 
 /** How the command menu's shortcut is written on this machine. */
@@ -9,4 +9,7 @@ export const NAV: {
   to: keyof FileRoutesByTo;
   label: string;
   icon: LucideIcon;
-}[] = [];
+}[] = [
+  { to: "/", label: "Ask", icon: SparklesIcon },
+  { to: "/demo", label: "Demo run", icon: PlayIcon },
+];
