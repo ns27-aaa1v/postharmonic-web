@@ -1,139 +1,267 @@
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
 import type { Project, RunEvent } from "@/lib/research/types";
-import "./RunView.css";
 
-const LANE_WORD: Record<string, string> = {
-  pending: "queued",
-  running: "running",
-  done: "done",
-  failed: "failed",
-};
+const LOG_ROWS = 10;
 
-/** Time since the run started, as +m:ss (+h:mm:ss from 60 minutes). Never negative. */
-function elapsed(ts: string, startedAt: string): string {
-  const diff = Date.parse(ts) - Date.parse(startedAt);
-  const s = Number.isFinite(diff) ? Math.max(0, Math.floor(diff / 1000)) : 0;
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = String(s % 60).padStart(2, "0");
-  return h > 0 ? `+${h}:${String(m).padStart(2, "0")}:${sec}` : `+${m}:${sec}`;
+type Status = "pending" | "running" | "done" | "failed";
+
+interface Bar {
+  id: string;
+  title: string;
+  status: Status;
+  start: number;
+  end: number;
+  value: number | null;
 }
 
-/* ── run: the GPU meter, one lane per experiment, the log ──────────────── */
+/** Seconds as +m:ss, or +h:mm:ss from an hour. Never negative. */
+function fmt(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `+${h}:${String(m).padStart(2, "0")}:${ss}` : `+${m}:${ss}`;
+}
+
+/** Words of a message, so "E2" matches "E2 started" but not "E20". */
+function words(message: string): string[] {
+  return message.split(/[^A-Za-z0-9]+/);
+}
+
+/** The number a metric message ends with, e.g. "E2 accuracy 0.894". */
+function metricOf(e: RunEvent): number | null {
+  if (typeof e.value === "number") return e.value;
+  const m = e.message.match(/(\d+\.\d+)\s*$/);
+  return m ? Number(m[1]) : null;
+}
+
+/* ── run: one timeline of the experiments, then the agent log and jobs ── */
 export function RunView({ project, events }: { project: Project; events: RunEvent[] }) {
   const run = project.run;
   if (!run)
     return (
-      <div className="ph-view ph-empty">
-        <p>Approve the plan to start the run.</p>
-      </div>
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>Approve the plan to start the run.</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
     );
-  const k = Math.min(1, run.gpu_seconds / run.gpu_budget_seconds);
-  const C = 2 * Math.PI * 70;
-  const est = Object.fromEntries((project.plan?.experiments ?? []).map((e) => [e.id, e]));
+
+  const t0 = Date.parse(run.started_at);
+  const at = (ts: string) => {
+    const d = (Date.parse(ts) - t0) / 1000;
+    return Number.isFinite(d) ? Math.max(0, d) : 0;
+  };
+
+  const live = run.status === "starting" || run.status === "running";
+  const now = events.length ? at(events[events.length - 1].ts) : 0;
+  const plans = Object.fromEntries((project.plan?.experiments ?? []).map((p) => [p.id, p]));
   const jobs = project.findings?.provenance?.jobs ?? [];
-  const jobFor = (id: string) => jobs.find((j) => j.experiment_id === id);
-  // Largest GPU time across experiments: finished bars show their share of it.
-  const maxGpu = Math.max(0, ...run.experiments.map((e) => e.gpu_seconds));
+
+  // Place each experiment from its events. Without a start event, it goes
+  // after the previous one, sized by its planned GPU minutes.
+  const bars: Bar[] = [];
+  let cursor = 0;
+  for (const e of run.experiments) {
+    const status: Status = run.status === "done" && e.status !== "failed" ? "done" : e.status;
+    const title = plans[e.id]?.title ?? e.id;
+    if (status === "pending") {
+      bars.push({ id: e.id, title, status, start: cursor, end: cursor, value: null });
+      continue;
+    }
+    const planned = (plans[e.id]?.est_gpu_minutes ?? 0) * 60;
+    const mine = events.filter(
+      (ev) => ev.experiment_id === e.id || words(ev.message).includes(e.id),
+    );
+    const first = mine[0];
+    const metric = mine.find((ev) => ev.type === "metric");
+    const last = mine[mine.length - 1];
+    const start = first ? at(first.ts) : cursor;
+    let end: number;
+    if (status === "done") end = metric ? at(metric.ts) : start + planned;
+    else if (status === "running") end = Math.max(start, now);
+    else end = last ? at(last.ts) : start + planned;
+    end = Math.max(end, start);
+    const value = e.metrics[0]?.value ?? (metric ? metricOf(metric) : null);
+    bars.push({ id: e.id, title, status, start, end, value });
+    cursor = end;
+  }
+
+  const axis = Math.max(1, now, ...bars.map((b) => b.end));
+  const pos = (s: number) => `${(s / axis) * 100}%`;
+
+  const gpuFraction =
+    run.gpu_budget_seconds > 0 ? Math.min(1, run.gpu_seconds / run.gpu_budget_seconds) : 0;
+  const tail = events.slice(-LOG_ROWS);
+
   return (
-    <div className="ph-view ph-run">
-      <p className="ph-run-cap">
-        Claude Code in a <b>Boat</b> VM · jobs on a <b>Verda</b> H100
-      </p>
-      <div className="ph-meters">
-        <div className="ph-gauge">
-          <svg viewBox="0 0 180 180" aria-hidden="true">
-            <circle cx="90" cy="90" r="70" className="ph-g-track" />
-            <circle
-              cx="90"
-              cy="90"
-              r="70"
-              className="ph-g-fill"
-              strokeDasharray={`${C * k} ${C}`}
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          Claude Code in a Boat VM · jobs on a Verda H100
+        </p>
+        <div className="flex items-center gap-3 text-xs tabular-nums">
+          <span>
+            {(run.gpu_seconds / 60).toFixed(1)} / {(run.gpu_budget_seconds / 60).toFixed(1)} GPU min
+          </span>
+          <div className="h-1.5 w-[120px] overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-brand"
+              style={{ width: `${gpuFraction * 100}%` }}
             />
-          </svg>
-          <div>
-            <b>{(run.gpu_seconds / 60).toFixed(1)}</b>
-            <span>GPU min of {Math.round(run.gpu_budget_seconds / 60)}</span>
           </div>
         </div>
-        <div className="ph-stat">
-          <span>Credits held</span>
-          <b>
-            {run.credits_reserved.toLocaleString()}
-            <small>credits</small>
-          </b>
-        </div>
-        <div className="ph-stat">
-          <span>Charged</span>
-          <b className="ph-hot">
-            {run.credits_charged == null ? "…" : run.credits_charged.toLocaleString()}
-            <small>credits</small>
-          </b>
-        </div>
-        <div className="ph-stat">
-          <span>Status</span>
-          <b className={`ph-s-${run.status}`}>{run.stalled ? "stalled" : run.status}</b>
-        </div>
       </div>
-      <ol className="ph-lanes">
-        {run.experiments.map((e) => {
-          const plan = est[e.id];
-          // Running: progress against the planned GPU minutes. Otherwise: share of GPU time.
-          const share = maxGpu > 0 ? e.gpu_seconds / maxGpu : 0;
-          const p =
-            e.status === "running" && plan
-              ? Math.min(1, e.gpu_seconds / (plan.est_gpu_minutes * 60))
-              : e.status === "pending"
-                ? 0
-                : share;
-          const job = jobFor(e.id);
-          const m = e.metrics[0];
-          return (
-            <li key={e.id} className={`ph-lane ph-s-${e.status}`}>
-              <span className="ph-lane-id">{e.id}</span>
-              <span className="ph-lane-names">
-                <span className="ph-lane-title">{plan?.title ?? e.id}</span>
-                {job && (
-                  <span className="ph-lane-cmd">
-                    <span className="ph-lane-cmd-text" title={job.command}>
-                      {job.command}
+
+      <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-medium">Experiments</h2>
+          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm bg-brand" />
+              done
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm bg-brand/50" />
+              running
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="size-2.5 rounded-sm border border-dashed border-border" />
+              queued
+            </span>
+          </div>
+        </div>
+
+        <div className="relative flex flex-col divide-y divide-border">
+          {bars.map((b) => {
+            const metricText = b.status === "done" && b.value != null ? b.value.toFixed(3) : null;
+            const wide = (b.end - b.start) / axis >= 0.12;
+            const flip = b.end / axis > 0.85;
+            return (
+              <div
+                key={b.id}
+                className="grid grid-cols-[180px_minmax(0,1fr)] items-center gap-4 py-2"
+              >
+                <p className="truncate text-sm">
+                  <span className="mr-2 font-mono text-xs text-muted-foreground">{b.id}</span>
+                  {b.title}
+                </p>
+                <div className="relative h-7 rounded-md bg-muted/50">
+                  {b.status === "pending" ? (
+                    <div className="absolute inset-0 rounded-md border border-dashed border-border" />
+                  ) : (
+                    <div
+                      className={
+                        b.status === "done"
+                          ? "absolute inset-y-0 rounded-md bg-brand"
+                          : b.status === "running"
+                            ? "absolute inset-y-0 rounded-md bg-brand/50 animate-pulse motion-reduce:animate-none"
+                            : "absolute inset-y-0 rounded-md bg-red"
+                      }
+                      style={{
+                        left: pos(b.start),
+                        width: `${Math.max(1, ((b.end - b.start) / axis) * 100)}%`,
+                      }}
+                    >
+                      {metricText != null && wide && (
+                        <span className="flex h-full items-center justify-end px-2 font-mono text-xs tabular-nums text-[var(--on-brand)]">
+                          {metricText}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {metricText != null && !wide && (
+                    <span
+                      className={`absolute inset-y-0 flex items-center font-mono text-xs tabular-nums text-muted-foreground ${flip ? "justify-end pr-1.5 text-right" : "pl-1.5"}`}
+                      style={
+                        flip ? { right: `${(1 - b.start / axis) * 100}%` } : { left: pos(b.end) }
+                      }
+                    >
+                      {metricText}
                     </span>
-                    <span className={job.exit_code === 0 ? "ph-lane-exit" : "ph-lane-exit is-fail"}>
-                      exit {job.exit_code}
-                    </span>
-                  </span>
-                )}
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          {live && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 w-px bg-brand-ink"
+              style={{ left: `calc(196px + (100% - 196px) * ${now / axis})` }}
+            />
+          )}
+        </div>
+
+        <div className="grid grid-cols-[180px_minmax(0,1fr)] gap-4 pt-1">
+          <span />
+          <div className="relative h-4 text-xs tabular-nums text-muted-foreground">
+            {[0, 1, 2, 3].map((i) => (
+              <span
+                key={i}
+                className="absolute top-0 whitespace-nowrap"
+                style={{
+                  left: `${(i / 3) * 100}%`,
+                  transform:
+                    i === 0 ? undefined : i === 3 ? "translateX(-100%)" : "translateX(-50%)",
+                }}
+              >
+                {fmt((axis * i) / 3)}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex items-center justify-between border-b border-border px-4 py-2.5 text-xs text-muted-foreground">
+          <span>Agent log</span>
+          {live && <Spinner className="size-3" />}
+        </div>
+        <div className="flex flex-col gap-1.5 p-4">
+          {tail.map((e) => (
+            <div key={e.seq} className="grid grid-cols-[56px_minmax(0,1fr)] gap-3">
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                {fmt(at(e.ts))}
               </span>
               <span
-                className="ph-bar"
-                role="img"
-                aria-label={`${Math.round(p * 100)}% of GPU time`}
+                className={`break-words font-mono text-xs ${e.type === "metric" ? "text-foreground" : "text-muted-foreground"}`}
               >
-                <i style={{ width: `${p * 100}%` }} />
+                {e.message}
               </span>
-              <span className="ph-lane-gpu">{(e.gpu_seconds / 60).toFixed(1)} GPU min</span>
-              <span className="ph-lane-metric">{m ? `${m.name} ${m.value.toFixed(3)}` : "—"}</span>
-              <span className="ph-lane-status">
-                <i aria-hidden="true" />
-                {LANE_WORD[e.status] ?? e.status}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <ol className="ph-term" aria-label="Agent log">
-        {events.slice(-9).map((e) => (
-          <li key={e.seq} className={`ph-l-${e.type}`}>
-            <time dateTime={e.ts}>{elapsed(e.ts, run.started_at)}</time>
-            {e.message}
-          </li>
-        ))}
-        {run.status !== "done" && (
-          <li className="ph-cursor" aria-hidden="true">
-            ▍
-          </li>
-        )}
-      </ol>
+            </div>
+          ))}
+        </div>
+        <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
+          Every number traces to a job · exit codes in Findings
+        </p>
+      </section>
+
+      {jobs.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium text-muted-foreground">Jobs</h2>
+          <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+            {jobs.map((j) => (
+              <div
+                key={j.job_id}
+                className="grid grid-cols-[3.5rem_minmax(0,1fr)_4.5rem_6rem] items-center gap-4 px-4 py-2.5 text-xs"
+              >
+                <span className="font-mono text-muted-foreground">{j.job_id}</span>
+                <span className="truncate font-mono text-foreground">{j.command}</span>
+                <span
+                  className={`font-mono tabular-nums ${j.exit_code === 0 ? "text-green" : "text-red"}`}
+                >
+                  exit {j.exit_code}
+                </span>
+                <span className="text-right tabular-nums text-muted-foreground">
+                  {(j.gpu_seconds / 60).toFixed(1)} GPU min
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

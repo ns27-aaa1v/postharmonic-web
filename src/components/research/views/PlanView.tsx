@@ -1,43 +1,249 @@
-import type { ReactNode } from "react";
-import Stack from "@/components/reactbits/Stack";
-import type { Project } from "@/lib/research/types";
-import "./PlanView.css";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { SourceRef, stripRefs } from "@/components/research/cite";
+import { eur } from "@/components/research/Workspace";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import type { Plan, PlannedExperiment, Project } from "@/lib/research/types";
+import { cn } from "@/lib/utils";
 
-/* Diagram geometry in the SVG's own 900 x 600 units. The HTML labels use the same
-   percentages, so they stay on their nodes at any width. */
-const W = 900;
-const H = 600;
-const Q_X = 110;
-const H_X = 380;
-const E_X = 560;
-const at = (x: number, y: number) => ({ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` });
+type Curve = { key: string; d: string; hyp: string | null };
 
-/** Splits text on [S1]-style markers and renders each marker as a chip that opens that source. */
-function Cited({ text, onOpen }: { text: string; onOpen: (id: string) => void }) {
-  const parts = text.split(/\[(S\d+)\]/);
+const refsOf = (text: string) => [...new Set([...text.matchAll(/\[(S\d+)\]/g)].map((m) => m[1]))];
+
+function Refs({ text, onOpen }: { text: string; onOpen: (id: string) => void }) {
+  const ids = refsOf(text);
+  if (!ids.length) return null;
   return (
-    <>
-      {parts.map((part, i) =>
-        i % 2 === 1 ? (
-          <button
-            // biome-ignore lint/suspicious/noArrayIndexKey: the split is static and its order never changes
-            key={`cite-${i}`}
-            type="button"
-            className="ph-cite"
-            onClick={() => onOpen(part)}
-            aria-label={`Open source ${part}`}
-          >
-            {part}
-          </button>
-        ) : (
-          part
-        ),
-      )}
-    </>
+    <div className="mt-2 flex flex-wrap gap-1">
+      {ids.map((id) => (
+        <SourceRef key={id} id={id} onOpen={onOpen} />
+      ))}
+    </div>
   );
 }
 
-/* ── plan: question → hypotheses → experiments ─────────────────────────── */
+function HypothesisCard({
+  h,
+  active,
+  onOpen,
+  cardRef,
+  onActive,
+}: {
+  h: { id: string; text: string };
+  active: boolean;
+  onOpen: (id: string) => void;
+  cardRef?: (el: HTMLDivElement | null) => void;
+  onActive?: (on: boolean) => void;
+}) {
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus only highlights the hypothesis path
+    <div
+      ref={cardRef}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard focus highlights the path
+      tabIndex={0}
+      onMouseEnter={() => onActive?.(true)}
+      onMouseLeave={() => onActive?.(false)}
+      onFocus={() => onActive?.(true)}
+      onBlur={() => onActive?.(false)}
+      className={cn(
+        "rounded-lg border bg-card p-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+        active ? "border-brand" : "border-border",
+      )}
+    >
+      <p className="text-sm">
+        <span className="mr-2 rounded bg-brand-tint px-1.5 font-mono text-xs text-brand-ink">
+          {h.id}
+        </span>
+        {stripRefs(h.text)}
+      </p>
+      <Refs text={h.text} onOpen={onOpen} />
+    </div>
+  );
+}
+
+function ExperimentCard({
+  e,
+  share,
+  active,
+  cardRef,
+}: {
+  e: PlannedExperiment;
+  share: number;
+  active: boolean;
+  cardRef?: (el: HTMLDivElement | null) => void;
+}) {
+  return (
+    <div
+      ref={cardRef}
+      className={cn(
+        "rounded-lg border bg-card px-3 pt-2.5 pb-2.5 transition-colors",
+        active ? "border-brand" : "border-border",
+      )}
+    >
+      <p className="text-sm font-medium">
+        <span className="mr-2 font-mono text-xs font-normal text-muted-foreground">{e.id}</span>
+        {e.title}
+      </p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        {e.measures} · <span className="tabular-nums">{e.est_gpu_minutes}</span> GPU min
+      </p>
+      <div className="mt-2 h-1 rounded-full bg-muted">
+        <div className="h-1 rounded-full bg-brand" style={{ width: `${share * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function PlanFlow({
+  project,
+  plan,
+  totalGpu,
+  onOpenSource,
+}: {
+  project: Project;
+  plan: Plan;
+  totalGpu: number;
+  onOpenSource: (id: string) => void;
+}) {
+  const [hover, setHover] = useState<string | null>(null);
+  const [curves, setCurves] = useState<Curve[]>([]);
+  const box = useRef<HTMLDivElement>(null);
+  const els = useRef(new Map<string, HTMLElement>());
+  const setEl = useCallback(
+    (id: string) => (el: HTMLElement | null) => {
+      if (el) els.current.set(id, el);
+      else els.current.delete(id);
+    },
+    [],
+  );
+
+  useLayoutEffect(() => {
+    const root = box.current;
+    if (!root) return;
+    const measure = () => {
+      const r = root.getBoundingClientRect();
+      const out: Curve[] = [];
+      const link = (key: string, from: string, to: string, hyp: string | null) => {
+        const a = els.current.get(from)?.getBoundingClientRect();
+        const b = els.current.get(to)?.getBoundingClientRect();
+        if (!a || !b || !a.width || !b.width) return;
+        const x1 = a.right - r.left;
+        const y1 = a.top + a.height / 2 - r.top;
+        const x2 = b.left - r.left;
+        const y2 = b.top + b.height / 2 - r.top;
+        const m = (x1 + x2) / 2;
+        out.push({ key, d: `M${x1},${y1} C${m},${y1} ${m},${y2} ${x2},${y2}`, hyp });
+      };
+      for (const h of plan.hypotheses) {
+        link(`q-${h.id}`, "q", h.id, h.id);
+        for (const e of plan.experiments.filter((x) => x.hypothesis_id === h.id))
+          link(`${h.id}-${e.id}`, h.id, e.id, h.id);
+      }
+      setCurves(out);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
+    return () => ro.disconnect();
+  }, [plan]);
+
+  const share = (e: PlannedExperiment) => (totalGpu ? e.est_gpu_minutes / totalGpu : 0);
+  const dim = (id: string) => hover === id;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* wide: grid of cards with curves behind */}
+      <div ref={box} className="relative hidden lg:block">
+        <svg
+          className="pointer-events-none absolute inset-0 h-full w-full"
+          aria-hidden="true"
+          focusable="false"
+        >
+          {curves.map((c) => (
+            <path
+              key={c.key}
+              d={c.d}
+              fill="none"
+              strokeWidth={1.5}
+              vectorEffect="non-scaling-stroke"
+              stroke={
+                c.hyp && dim(c.hyp) && !c.key.startsWith("q-")
+                  ? "var(--brand)"
+                  : "var(--line-strong)"
+              }
+            />
+          ))}
+        </svg>
+        <div className="relative grid grid-cols-[180px_1fr_1fr] gap-x-16 gap-y-5">
+          <div
+            ref={setEl("q")}
+            className="col-start-1 row-span-full self-center rounded-lg border border-border bg-card p-3"
+            style={{ gridRow: `1 / span ${plan.hypotheses.length}` }}
+          >
+            <p className="text-xs text-muted-foreground">Question</p>
+            <p className="mt-1 line-clamp-4 text-sm">{project.question}</p>
+          </div>
+          {plan.hypotheses.map((h, i) => {
+            const exps = plan.experiments.filter((e) => e.hypothesis_id === h.id);
+            return (
+              <div key={h.id} className="contents">
+                <div className="col-start-2 self-center" style={{ gridRow: i + 1 }}>
+                  <HypothesisCard
+                    h={h}
+                    active={dim(h.id)}
+                    onOpen={onOpenSource}
+                    cardRef={setEl(h.id)}
+                    onActive={(on) => setHover(on ? h.id : null)}
+                  />
+                </div>
+                <div
+                  className="col-start-3 flex flex-col gap-2 self-center"
+                  style={{ gridRow: i + 1 }}
+                >
+                  {exps.map((e) => (
+                    <ExperimentCard
+                      key={e.id}
+                      e={e}
+                      share={share(e)}
+                      active={dim(h.id)}
+                      cardRef={setEl(e.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* narrow: vertical stack with a gutter line */}
+      <div className="flex flex-col gap-4 lg:hidden">
+        <div className="rounded-lg border border-border bg-card p-3">
+          <p className="text-xs text-muted-foreground">Question</p>
+          <p className="mt-1 line-clamp-4 text-sm">{project.question}</p>
+        </div>
+        {plan.hypotheses.map((h) => (
+          <div key={h.id} className="flex flex-col gap-2">
+            <HypothesisCard h={h} active={false} onOpen={onOpenSource} />
+            <div className="relative flex flex-col gap-2 pl-6">
+              <div className="absolute top-0 bottom-0 left-2 w-px bg-border" aria-hidden="true" />
+              {plan.experiments
+                .filter((e) => e.hypothesis_id === h.id)
+                .map((e) => (
+                  <ExperimentCard key={e.id} e={e} share={share(e)} active={false} />
+                ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        {plan.experiments.length} experiments · <span className="tabular-nums">{totalGpu}</span> GPU
+        min planned
+      </p>
+    </div>
+  );
+}
+
 export function PlanView({
   project,
   onOpenSource,
@@ -48,128 +254,30 @@ export function PlanView({
   const plan = project.plan;
   if (!plan)
     return (
-      <div className="ph-view ph-empty">
-        <p>The plan appears once the map is done.</p>
-      </div>
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>The plan appears once the map is done.</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
     );
-  const hy = plan.hypotheses.map((h, i) => ({
-    ...h,
-    y: 150 + i * (300 / Math.max(1, plan.hypotheses.length - 1)),
-  }));
-  const ex = plan.experiments.map((e, i) => ({
-    ...e,
-    y: 70 + i * (460 / Math.max(1, plan.experiments.length - 1)),
-  }));
-  const curve = (x1: number, y1: number, x2: number, y2: number) =>
-    `M${x1},${y1} C${(x1 + x2) / 2},${y1} ${(x1 + x2) / 2},${y2} ${x2},${y2}`;
-  const gpuMinutes = Math.floor(plan.limits.gpu_budget_seconds / 60);
-  const holdsMore = plan.reserve_credits > plan.est_credits;
 
-  const cards: ReactNode[] = [
-    ...hy.map((h) => (
-      <article key={`card-${h.id}`} className="ph-flash ph-flash-h">
-        <div className="ph-flash-head">
-          <span className="ph-flash-kind ph-flash-kind-h">Hypothesis</span>
-          <span className="ph-flash-id">{h.id}</span>
-        </div>
-        <p>
-          <Cited text={h.text} onOpen={onOpenSource} />
-        </p>
-      </article>
-    )),
-    ...ex.map((e) => (
-      <article key={`card-${e.id}`} className="ph-flash ph-flash-e">
-        <div className="ph-flash-head">
-          <span className="ph-flash-kind ph-flash-kind-e">Experiment</span>
-          <span className="ph-flash-id">
-            {e.id} · tests {e.hypothesis_id}
-          </span>
-        </div>
-        <h2>{e.title}</h2>
-        <p>{e.measures}</p>
-        <span className="ph-flash-meta">{e.est_gpu_minutes} GPU min</span>
-      </article>
-    )),
-  ];
+  const totalGpu = plan.experiments.reduce((s, e) => s + e.est_gpu_minutes, 0);
+  const held = plan.reserve_credits > plan.est_credits;
 
   return (
-    <div className="ph-view ph-plan">
-      <header className="ph-card ph-ticket">
-        <div className="ph-price">
-          <span>Price</span>
-          <b>€{(plan.est_credits / 10).toFixed(2)}</b>
-        </div>
-        <div className="ph-ticket-note">
-          <small>
+    <div className="flex flex-col gap-8">
+      <div className="flex items-start justify-between gap-8">
+        <div className="shrink-0">
+          <p className="text-2xl font-semibold tabular-nums">{eur(plan.est_credits)}</p>
+          <p className="text-xs text-muted-foreground">
             {plan.est_credits} credits estimated
-            {holdsMore ? ` · up to ${plan.reserve_credits} held while it runs` : ""} · unused
-            credits are released
-          </small>
-          <small>at most {gpuMinutes} GPU minutes</small>
+            {held ? ` · up to ${plan.reserve_credits} held` : ""} · at most{" "}
+            {Math.floor(plan.limits.gpu_budget_seconds / 60)} GPU min
+          </p>
         </div>
-      </header>
-
-      <div className="ph-diagram">
-        <svg viewBox={`0 0 ${W} ${H}`} className="ph-svg" aria-hidden="true">
-          {hy.map((h, i) => (
-            <path
-              key={h.id}
-              d={curve(Q_X, 300, H_X, h.y)}
-              className="ph-arc h"
-              pathLength={1}
-              style={{ animationDelay: `${i * 0.15}s` }}
-            />
-          ))}
-          {ex.map((e, i) => {
-            const h = hy.find((x) => x.id === e.hypothesis_id) ?? hy[0];
-            return (
-              <path
-                key={e.id}
-                d={curve(H_X, h.y, E_X, e.y)}
-                className="ph-arc e"
-                pathLength={1}
-                style={{ animationDelay: `${0.4 + i * 0.12}s` }}
-              />
-            );
-          })}
-          <circle cx={Q_X} cy={300} r={26} className="ph-qnode" />
-          <text x={Q_X} y={306} textAnchor="middle" className="ph-qtext">
-            Q
-          </text>
-          {hy.map((h) => (
-            <circle key={h.id} cx={H_X} cy={h.y} r={12} className="ph-hdot" />
-          ))}
-          {ex.map((e) => (
-            <circle key={e.id} cx={E_X} cy={e.y} r={7} className="ph-edot" />
-          ))}
-        </svg>
-
-        {hy.map((h) => (
-          <div key={h.id} className="ph-hlab" style={at(H_X - 22, h.y)}>
-            <span className="ph-hlab-id">{h.id}</span>
-            <p>
-              <Cited text={h.text} onOpen={onOpenSource} />
-            </p>
-          </div>
-        ))}
-        {ex.map((e) => (
-          <div key={e.id} className="ph-elab" style={at(E_X + 18, e.y)}>
-            <b>
-              {e.id} · {e.title}
-            </b>
-            <span>
-              {e.measures} · {e.est_gpu_minutes} GPU min
-            </span>
-          </div>
-        ))}
+        <p className="line-clamp-2 max-w-sm text-sm text-muted-foreground">{plan.intent}</p>
       </div>
-
-      <section className="ph-flash-deck" aria-label="Plan flash cards">
-        <p className="ph-flash-cap">Flash cards · {cards.length} · flick the top card away</p>
-        <div className="ph-stack-box">
-          <Stack cards={cards} layout="deck" radius={14} />
-        </div>
-      </section>
+      <PlanFlow project={project} plan={plan} totalGpu={totalGpu} onOpenSource={onOpenSource} />
     </div>
   );
 }

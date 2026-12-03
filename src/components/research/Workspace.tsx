@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
+import { Mark } from "@/components/shell/logo";
 import type { Project, RunEvent, Shortfall } from "@/lib/research/types";
 import { Canvas, stageTab, TABS, type Tab } from "./Canvas";
 import { Chat } from "./Chat";
 import "./research.css";
 
-const eur = (credits: number) => `€${(credits / 10).toFixed(2)}`;
+export const eur = (credits: number) => `€${(credits / 10).toFixed(2)}`;
 
-/** The research screen: the conversation on the left, the live visual on the right. */
+/** The research screen: the conversation on the left, the live view on the right. */
 export function Workspace(props: {
   project: Project;
   events: RunEvent[];
@@ -29,10 +30,12 @@ export function Workspace(props: {
     setTab("map");
   };
 
-  // 1–5 jump between canvas tabs (not while typing)
+  // 1–5 jump between canvas stages (not while typing)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]"))
+        return;
       const n = Number(e.key);
       if (n >= 1 && n <= TABS.length) setTab(TABS[n - 1]);
     };
@@ -42,28 +45,58 @@ export function Workspace(props: {
 
   const run = project.run;
   return (
-    <div className="ph-ws">
-      <div className="ph-glow" aria-hidden="true" />
-      <header className="ph-top">
-        <span className={`ph-status ph-s-${project.status}`} role="status"><i />{project.status}</span>
-        <h1 title={project.question}>{project.question}</h1>
+    <div className="ph-mono grid h-full min-h-[600px] grid-cols-1 grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-background text-foreground md:grid-cols-[minmax(340px,400px)_minmax(0,1fr)]">
+      <header className="col-span-full flex h-12 min-w-0 items-center gap-4 border-b border-border px-4">
+        <span className="flex shrink-0 items-center gap-2 text-sm font-semibold tracking-tight">
+          <Mark className="size-4 text-brand-ink" />
+          postharmonic
+        </span>
+        <span className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+        <h1
+          className="min-w-0 flex-1 truncate text-sm text-muted-foreground"
+          title={project.question}
+        >
+          {project.question}
+        </h1>
         {run && (
-          <div
-            className="ph-meter"
-            aria-label="Credits"
-            title="Held: set aside when you approve. Charged: what the run used. Released: the rest, returned to your balance."
+          <p
+            className="hidden shrink-0 items-center gap-1.5 font-mono text-xs text-muted-foreground tabular-nums lg:flex"
+            title="Held when you approve. Charged for what the run used. The rest is released."
           >
             {run.credits_charged == null ? (
-              <><span>Held</span><b>{run.credits_reserved}</b><span>credits</span></>
+              <>
+                <span className="size-1.5 animate-pulse rounded-full bg-orange motion-reduce:animate-none" />
+                {run.credits_reserved} credits held
+              </>
             ) : (
-              <><span>Charged</span><b>{run.credits_charged}</b><span>{eur(run.credits_charged)} · {run.credits_reserved - run.credits_charged} released</span></>
+              <>
+                <span className="size-1.5 rounded-full bg-green" />
+                {eur(run.credits_charged)} charged · {run.credits_reserved - run.credits_charged}{" "}
+                credits released
+              </>
             )}
-          </div>
+          </p>
         )}
-        {props.demo && <span className="ph-demo" title="Scripted data: real papers, made-up run numbers">Demo</span>}
+        {props.demo && (
+          <span
+            className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
+            title="Scripted data: real papers, made-up run numbers"
+          >
+            Demo
+          </span>
+        )}
       </header>
       <Chat {...props} onShow={pick} onOpenSource={openSource} />
-      <Canvas project={project} events={props.events} tab={tab} onTab={pick} selectedId={selectedId} onSelect={setSelectedId} onOpenSource={openSource} onAsk={props.onAsk} />
+      <Canvas
+        project={project}
+        events={props.events}
+        tab={tab}
+        onTab={pick}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onOpenSource={openSource}
+        onAsk={props.onAsk}
+      />
     </div>
   );
 }

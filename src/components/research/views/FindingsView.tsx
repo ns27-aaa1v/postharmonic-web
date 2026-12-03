@@ -1,209 +1,70 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
-import type { Metric, Project } from "@/lib/research/types";
-import "./FindingsView.css";
+import { ArrowRightIcon, CheckIcon, CircleDashedIcon, XIcon } from "lucide-react";
+import { useMemo } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  LabelList,
+  ReferenceLine,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { Cited, stripRefs } from "@/components/research/cite";
+import { eur } from "@/components/research/Workspace";
+import { Button } from "@/components/ui/button";
+import {
+  type ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import type { Project, Verdict } from "@/lib/research/types";
 
-/* Chart geometry in CSS px. The svg is drawn at the measured width, so 1 unit is 1px and labels keep their size. */
-const ML = 44; // room for the y-axis labels
-const MR = 92; // gutter to the right of the plot, holds the baseline label
-const MT = 40; // headroom above the tallest bar for its value and delta
-const MB = 10;
+const VERDICT: Record<Verdict, { label: string; cls: string; Icon: typeof CheckIcon }> = {
+  supported: { label: "Supported", cls: "bg-green-tint text-green", Icon: CheckIcon },
+  inconclusive: {
+    label: "Inconclusive",
+    cls: "bg-orange-tint text-orange",
+    Icon: CircleDashedIcon,
+  },
+  refuted: { label: "Refuted", cls: "bg-red-tint text-red", Icon: XIcon },
+};
 
-/** Plot height follows the window: 32vh, held between 160px and 320px (same as the CSS clamp). */
-const plotHeight = () =>
-  typeof window === "undefined"
-    ? 260
-    : Math.round(Math.min(320, Math.max(160, window.innerHeight * 0.32)));
+const config = { value: { label: "Accuracy", color: "var(--chart-1)" } } satisfies ChartConfig;
 
-type Bar = { id: string; title: string; m: Metric };
+const signed = (n: number) => `${n >= 0 ? "+" : "-"}${Math.abs(n).toFixed(3)}`;
 
-/** One [S1]-style marker as a small button that opens that source. */
-function CiteChip({ id, onOpen }: { id: string; onOpen: (id: string) => void }) {
+type Row = { id: string; title: string; value: number; delta: number | null };
+
+function Tick({
+  x,
+  y,
+  payload,
+  bars,
+}: {
+  x?: number;
+  y?: number;
+  payload?: { value: string };
+  bars: Row[];
+}) {
+  const b = bars.find((r) => r.id === payload?.value);
   return (
-    <button
-      type="button"
-      className="ph-cite"
-      aria-label={`Open source ${id}`}
-      onClick={() => onOpen(id)}
-    >
-      {id}
-    </button>
-  );
-}
-
-/** Splits text on [S1]-style markers; the odd parts from the split are the source ids. */
-function Cited({ text, onOpen }: { text: string; onOpen: (id: string) => void }) {
-  return (
-    <>
-      {text.split(/\[(S\d+)\]/).map((part, i) =>
-        // biome-ignore lint/suspicious/noArrayIndexKey: split parts are positional and never reorder
-        i % 2 === 1 ? <CiteChip key={i} id={part} onOpen={onOpen} /> : part,
+    <g transform={`translate(${x},${y})`} fontSize={12}>
+      <text y={16} textAnchor="middle" fill="var(--ink-2)" fontFamily="var(--font-mono, monospace)">
+        {payload?.value}
+      </text>
+      {b?.delta != null && (
+        <text y={32} textAnchor="middle" fill="var(--green)" className="tabular-nums">
+          {signed(b.delta)}
+        </text>
       )}
-    </>
+    </g>
   );
 }
 
-const fmtTick = (t: number) => (t === 0 ? "0" : t.toFixed(2).replace(/0$/, ""));
-
-function BarChart({ bars, name }: { bars: Bar[]; name: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [measured, setMeasured] = useState(640);
-  const [ch, setCh] = useState(plotHeight);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setMeasured(entry.contentRect.width));
-    ro.observe(el);
-    const onResize = () => setCh(plotHeight());
-    window.addEventListener("resize", onResize);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", onResize);
-    };
-  }, []);
-
-  const W = Math.max(320, Math.round(measured));
-  const x0 = ML;
-  const x1 = W - MR;
-  const y0 = MT;
-  const y1 = ch - MB;
-  // The axis always starts at 0 so the gain is drawn at its true size. It tops out at the next quarter above the highest value.
-  const top = Math.ceil(Math.max(1, ...bars.map((b) => b.m.value)) * 4) / 4;
-  const y = (v: number) => y1 - (v / top) * (y1 - y0);
-  const ticks = [0, 1, 2, 3, 4].map((i) => (top * i) / 4);
-  const baseRow = bars.find((b) => b.m.baseline == null);
-  const baseValue = baseRow?.m.value ?? bars.find((b) => b.m.baseline != null)?.m.baseline ?? null;
-  const slot = (x1 - x0) / Math.max(1, bars.length);
-  const barW = Math.min(88, slot * 0.56);
-
-  return (
-    <div className="ph-chart-plot" ref={ref}>
-      <svg
-        viewBox={`0 0 ${W} ${ch}`}
-        width={W}
-        height={ch}
-        role="img"
-        aria-label={`${name}: ${bars.map((b) => `${b.id} ${b.m.value.toFixed(3)}`).join(", ")}`}
-      >
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={x0} x2={x1} y1={y(t)} y2={y(t)} className="ph-grid" />
-            <text
-              x={x0 - 8}
-              y={y(t)}
-              textAnchor="end"
-              dominantBaseline="middle"
-              className="ph-axis"
-            >
-              {fmtTick(t)}
-            </text>
-          </g>
-        ))}
-        {baseValue != null && (
-          <g>
-            <line x1={x0} x2={x1} y1={y(baseValue)} y2={y(baseValue)} className="ph-baseline" />
-            <text x={x1 + 10} y={y(baseValue) - 24} className="ph-axis">
-              baseline
-            </text>
-            <text x={x1 + 10} y={y(baseValue) - 8} className="ph-axis ph-axis-strong">
-              {baseValue.toFixed(3)}
-            </text>
-          </g>
-        )}
-        {bars.map((b, i) => {
-          const cx = x0 + slot * (i + 0.5);
-          const isBase = b.m.baseline == null;
-          const ref = b.m.baseline ?? baseValue;
-          const delta = isBase || ref == null ? null : b.m.value - ref;
-          const by = y(b.m.value);
-          return (
-            <g key={b.id} className="ph-bar-g" style={{ animationDelay: `${i * 0.12}s` }}>
-              <rect
-                x={cx - barW / 2}
-                y={by}
-                width={barW}
-                height={y1 - by}
-                rx="3"
-                className={isBase ? "base" : undefined}
-              />
-              <text x={cx} y={by - 8} textAnchor="middle" className="ph-val">
-                {b.m.value.toFixed(3)}
-              </text>
-              {/* The delta sits above the value label, on the dark ground, never on the bar fill. */}
-              {delta != null && (
-                <text
-                  x={cx}
-                  y={by - 28}
-                  textAnchor="middle"
-                  className={`ph-delta ${delta >= 0 ? "is-up" : "is-down"}`}
-                >
-                  {`${delta >= 0 ? "+" : "−"}${Math.abs(delta).toFixed(3)}`}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-      <div
-        className="ph-chart-x"
-        style={{
-          gridTemplateColumns: `repeat(${Math.max(1, bars.length)}, minmax(0, 1fr))`,
-          marginLeft: ML,
-          marginRight: MR,
-        }}
-      >
-        {bars.map((b) => (
-          <span key={b.id}>
-            <b>{b.id}</b>
-            {b.title}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-const eur = (credits: number) => `€${(credits / 10).toFixed(2)}`;
-
-/** The money flow for one run: held, then charged, then released. Steps appear in sequence unless reduced motion is on. */
-function CreditsLedger({ reserved, charged }: { reserved: number; charged: number | null }) {
-  const released = charged == null ? null : reserved - charged;
-  const [reduce] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
-  const [shown, setShown] = useState(reduce ? 3 : 0);
-  useEffect(() => {
-    if (reduce) return;
-    const timers = [1, 2, 3].map((n) => window.setTimeout(() => setShown(n), (n - 1) * 500));
-    return () => {
-      for (const t of timers) window.clearTimeout(t);
-    };
-  }, [reduce]);
-
-  const rows = [
-    { key: "held", name: "Held", note: "reserved when the run was approved", value: reserved },
-    { key: "charged", name: "Charged", note: "used by the GPU time", value: charged },
-    { key: "released", name: "Released", note: "returned to the balance", value: released },
-  ];
-  return (
-    <div className="ph-creem-rows">
-      {rows.map((r, i) => (
-        <div key={r.key} className={`ph-creem-row is-${r.key}${i < shown ? " is-in" : ""}`}>
-          <span className="ph-creem-name">{r.name}</span>
-          <span className="ph-creem-note">{r.note}</span>
-          <span className="ph-creem-amt">
-            {r.value == null ? "—" : eur(r.value)}
-            <small>{r.value == null ? "pending" : `${r.value} credits`}</small>
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/* ── findings: verdicts, metric against baseline, what ran ─────────────── */
+/* ── findings: verdicts, accuracy chart, credits split, report ── */
 export function FindingsView({
   project,
   onOpenSource,
@@ -216,115 +77,218 @@ export function FindingsView({
   const f = project.findings;
   const plan = project.plan;
   const run = project.run;
-  const bars = useMemo<Bar[]>(
+
+  const bars: Row[] = useMemo(
     () =>
       f
         ? f.experiments
             .filter((e) => e.metrics.length > 0)
-            .map((e) => ({
-              id: e.id,
-              title: plan?.experiments.find((x) => x.id === e.id)?.title ?? e.id,
-              m: e.metrics[0],
-            }))
+            .map((e) => {
+              const m = e.metrics[0];
+              return {
+                id: e.id,
+                title: plan?.experiments.find((x) => x.id === e.id)?.title ?? e.id,
+                value: m.value,
+                delta: m.baseline == null ? null : m.value - m.baseline,
+              };
+            })
         : [],
     [f, plan],
   );
+
   if (!f)
     return (
-      <div className="ph-view ph-empty">
-        <p>Findings appear when the run ends.</p>
-      </div>
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyDescription>Findings appear when the run ends.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
-  const metricName = bars[0]?.m.name ?? "Result";
-  // The seed-noise note is only drawn when an inconclusive verdict's evidence talks about seeds or noise.
-  const seedNote = f.hypotheses.some(
-    (h) => h.verdict === "inconclusive" && /seed|noise/i.test(h.evidence),
-  );
+
+  const base = bars.find((b) => b.delta == null);
+  // the headline is the first treatment against the baseline, not the largest number:
+  // later arms are often refinements whose extra gain sits inside seed noise
+  const best = bars.find((b) => b.delta != null) ?? null;
+  const held = run?.credits_reserved ?? 0;
+  const charged = run?.credits_charged ?? null;
+  const released = charged == null ? null : held - charged;
+  const pct = held > 0 && charged != null ? Math.min(100, (charged / held) * 100) : 0;
+
   return (
-    <div className="ph-view ph-findings">
-      <div className="ph-verdicts">
-        {f.hypotheses.map((h) => (
-          <article key={h.id} className={`ph-card ph-v-${h.verdict}`}>
-            <header>
-              <h2 className="ph-vtitle">{h.id}</h2>
-              <span className="ph-vchip">{h.verdict}</span>
-            </header>
-            <p className="ph-htext">{plan?.hypotheses.find((x) => x.id === h.id)?.text}</p>
-            <p>
-              <Cited text={h.evidence} onOpen={onOpenSource} />
-            </p>
-          </article>
-        ))}
-        {run && (
-          <div className="ph-card ph-creem">
-            <header>
-              <b>CREEM</b>
-              <span>credits held, charged, released</span>
-            </header>
-            <CreditsLedger reserved={run.credits_reserved} charged={run.credits_charged ?? null} />
+    <div className="flex flex-col gap-8">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {f.hypotheses.map((h) => {
+          const v = VERDICT[h.verdict];
+          const text = plan?.hypotheses.find((x) => x.id === h.id)?.text;
+          return (
+            <div
+              key={h.id}
+              className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4"
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${v.cls}`}
+                >
+                  <v.Icon className="size-3" />
+                  {v.label}
+                </span>
+                <span className="font-mono text-xs text-muted-foreground">{h.id}</span>
+              </div>
+              {text && <p className="text-sm font-medium">{text}</p>}
+              <p className="text-sm text-muted-foreground">
+                <Cited text={h.evidence} onOpen={onOpenSource} />
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      {bars.length > 0 && (
+        <div className="rounded-xl border bg-card p-4">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm text-muted-foreground">Accuracy on held-out rows</h2>
+              {base && best && best.delta != null && (
+                <>
+                  <p className="mt-1 flex items-baseline gap-2 text-3xl font-semibold tracking-tight tabular-nums">
+                    <span className="text-muted-foreground">{base.value.toFixed(3)}</span>
+                    <ArrowRightIcon
+                      className="size-5 self-center text-muted-foreground"
+                      aria-label="to"
+                    />
+                    {best.value.toFixed(3)}
+                    <span className="rounded-full bg-green-tint px-2 py-0.5 text-sm font-medium text-green">
+                      {signed(best.delta)}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {best.title} ({best.id}) against {base.title.toLowerCase()} ({base.id})
+                  </p>
+                </>
+              )}
+            </div>
+            <span className="text-xs text-muted-foreground">Scale starts at 0</span>
+          </div>
+          <ChartContainer config={config} className="h-[260px] w-full">
+            <BarChart data={bars} margin={{ top: 20, right: 16, bottom: 16, left: 0 }}>
+              <CartesianGrid vertical={false} stroke="var(--line)" />
+              <XAxis
+                dataKey="id"
+                axisLine={false}
+                tickLine={false}
+                interval={0}
+                height={44}
+                tick={<Tick bars={bars} />}
+              />
+              <YAxis
+                domain={[0, 1]}
+                ticks={[0, 0.25, 0.5, 0.75, 1]}
+                axisLine={false}
+                tickLine={false}
+                width={36}
+                tick={{ fontSize: 12, fill: "var(--ink-2)" }}
+              />
+              <ChartTooltip
+                cursor={{ fill: "var(--muted)", opacity: 0.5 }}
+                content={
+                  <ChartTooltipContent
+                    hideIndicator
+                    labelFormatter={(_, p) => {
+                      const r = p?.[0]?.payload as Row | undefined;
+                      return r ? `${r.id} · ${r.title}` : "";
+                    }}
+                    formatter={(v, _n, item) => {
+                      const d = (item.payload as Row).delta;
+                      return (
+                        <span className="flex w-full items-center justify-between gap-4 tabular-nums">
+                          <span className="text-muted-foreground">Accuracy</span>
+                          <span className="font-medium">
+                            {Number(v).toFixed(3)}
+                            {d != null && <span className="ml-2 text-green">{signed(d)}</span>}
+                          </span>
+                        </span>
+                      );
+                    }}
+                  />
+                }
+              />
+              {base && (
+                <ReferenceLine
+                  y={base.value}
+                  stroke="var(--ink-3)"
+                  strokeDasharray="4 4"
+                  label={{
+                    value: `base ${base.value.toFixed(3)}`,
+                    position: "insideTopRight",
+                    fontSize: 12,
+                    fill: "var(--ink-2)",
+                  }}
+                />
+              )}
+              <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={56} isAnimationActive={false}>
+                {bars.map((b) => (
+                  <Cell key={b.id} fill={b.delta == null ? "var(--chart-3)" : "var(--chart-1)"} />
+                ))}
+                <LabelList
+                  dataKey="value"
+                  position="top"
+                  offset={6}
+                  fontSize={12}
+                  fill="var(--ink)"
+                  formatter={(v: unknown) => Number(v).toFixed(3)}
+                />
+              </Bar>
+            </BarChart>
+          </ChartContainer>
+        </div>
+      )}
+
+      {run && (
+        <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+          <span className="text-xs text-muted-foreground">Credits · CREEM</span>
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-full bg-brand" style={{ width: `${pct}%` }} />
+          </div>
+          {charged == null ? (
+            <span className="text-xs text-muted-foreground">Charging when the run ends</span>
+          ) : (
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs tabular-nums text-muted-foreground">
+              <span>
+                Held {held} · {eur(held)}
+              </span>
+              <span className="font-medium text-foreground">
+                Charged {charged} · {eur(charged)}
+              </span>
+              <span>
+                Released {released} · {eur(released ?? 0)}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-col gap-4">
+        <p className="max-w-prose text-sm leading-relaxed">
+          <Cited text={f.report_md} onOpen={onOpenSource} />
+        </p>
+        {f.next_directions.length > 0 && (
+          <div className="flex flex-col items-start gap-2">
+            <span className="text-xs text-muted-foreground">Next</span>
+            {f.next_directions.slice(0, 3).map((d) => (
+              <Button
+                key={d}
+                variant="outline"
+                size="sm"
+                className="h-auto justify-start gap-2 py-1.5 text-left whitespace-normal"
+                onClick={() => onAsk(stripRefs(d))}
+              >
+                <ArrowRightIcon className="size-3.5 shrink-0" />
+                {stripRefs(d)}
+              </Button>
+            ))}
           </div>
         )}
       </div>
-      <div className="ph-card ph-chart">
-        <header>
-          <b>{metricName}</b>
-          <span>against the base model, axis from 0</span>
-        </header>
-        <BarChart bars={bars} name={metricName} />
-        {seedNote && (
-          <p className="ph-chart-note">Differences under about 0.01 are within seed noise.</p>
-        )}
-      </div>
-      <div className="ph-card ph-report">
-        <header>
-          <b>Report</b>
-        </header>
-        {f.report_md.split(/\n{2,}/).map((para) => (
-          <p key={para}>
-            <Cited text={para} onOpen={onOpenSource} />
-          </p>
-        ))}
-        <h3 className="ph-subhead">Next</h3>
-        <ul className="ph-next">
-          {f.next_directions.map((d) => {
-            const ask = d.replace(/\s*\[S\d+\]/g, "").trim();
-            return (
-              <li key={d}>
-                <button type="button" className="ph-ask" onClick={() => onAsk(ask)}>
-                  {ask}
-                </button>
-                {Array.from(d.matchAll(/\[(S\d+)\]/g), (m) => (
-                  <CiteChip key={`${m[1]}-${m.index}`} id={m[1]} onOpen={onOpenSource} />
-                ))}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      {f.provenance && (
-        <div className="ph-card ph-jobs">
-          <header>
-            <b>What ran</b>
-            <span>every number traces to a job</span>
-          </header>
-          <Table>
-            <TableBody>
-              {f.provenance.jobs.map((j) => (
-                <TableRow key={j.job_id}>
-                  <TableCell>{j.experiment_id}</TableCell>
-                  <TableCell>
-                    <code>{j.command}</code>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">exit {j.exit_code}</TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {(j.gpu_seconds / 60).toFixed(1)} min
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,41 +1,117 @@
 import { useEffect } from "react";
+import { shortName } from "@/components/research/Chat";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
 import type { Project, Source } from "@/lib/research/types";
-import "./MapView.css";
 
-const VB_W = 800;
-const VB_H = 580;
-const CX = 400;
-const CY = 290;
-/** Placeholder slots shown while the project is still mapping. */
+const W = 560;
+const H = 420;
+const CX = W / 2;
+const CY = H / 2;
+const INNER = { rx: 115, ry: 88 };
+const OUTER = { rx: 200, ry: 170 };
 const GHOSTS = 3;
 
-const STOP_WORDS = new Set(["of", "for", "the", "a", "an", "in", "on", "with", "and"]);
-
-/**
- * A short on-canvas name: the part before a colon when it is short, else the first
- * three words with any trailing stop-words dropped. The full title sits in the title attribute.
- */
-function shortTitle(title: string): string {
-  const t = title.trim();
-  const head = t.includes(":") ? (t.split(":")[0] ?? "").trim() : "";
-  if (head && head.length <= 22) return head;
-  const words = t.split(/\s+/).slice(0, 3);
-  while (words.length > 1 && STOP_WORDS.has((words[words.length - 1] ?? "").toLowerCase())) {
-    words.pop();
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
   }
-  return words.join(" ");
 }
 
+/** The question cut down to about six words for the centre pill. */
 function shortQuestion(q: string): string {
-  const words = q.trim().split(/\s+/);
-  return words.length > 6 ? `${words.slice(0, 6).join(" ")}…` : q.trim();
+  const words = q.replace(/\?+$/, "").trim().split(/\s+/);
+  return words.length > 4 ? `${words.slice(0, 4).join(" ")}…` : words.join(" ");
 }
 
-function nodeRadius(s: Source): number {
-  return 10 + (s.relevance ?? 5) * 1.4;
+interface Slot {
+  x: number;
+  y: number;
+  /** cos / sin of the slot's angle: which side of the centre it sits on. */
+  cos: number;
+  sin: number;
 }
 
-/* ── map: the sources as a constellation around the question ───────────── */
+function ringSlots(n: number, r: { rx: number; ry: number }, phase: number): Slot[] {
+  return Array.from({ length: n }, (_, i) => {
+    const a = -Math.PI / 2 + phase + (2 * Math.PI * i) / n;
+    return {
+      x: CX + r.rx * Math.cos(a),
+      y: CY + r.ry * Math.sin(a),
+      cos: Math.cos(a),
+      sin: Math.sin(a),
+    };
+  });
+}
+
+function markerSize(s: Source): number {
+  return 12 + Math.round(((s.relevance ?? 5) / 10) * 4);
+}
+
+/** Label placement away from the centre: sides when off-axis, above/below near the axis. */
+function labelClass(slot: Slot): string {
+  if (Math.abs(slot.cos) < 0.3) {
+    return slot.sin < 0
+      ? "bottom-full left-1/2 mb-1 -translate-x-1/2 text-center"
+      : "top-full left-1/2 mt-1 -translate-x-1/2 text-center";
+  }
+  return slot.cos > 0
+    ? "left-full top-1/2 ml-1.5 -translate-y-1/2 text-left"
+    : "right-full top-1/2 mr-1.5 -translate-y-1/2 text-right";
+}
+
+/** Side labels shrink to the room left between the node and the panel edge. */
+function labelMaxWidth(slot: Slot): number {
+  if (Math.abs(slot.cos) < 0.3) return 120;
+  const room = slot.cos > 0 ? W - slot.x : slot.x;
+  return Math.max(72, Math.min(120, room - 14));
+}
+
+const pct = (v: number, total: number) => `${(v / total) * 100}%`;
+
+function Marker({ size, full, ghost }: { size: number; full?: boolean; ghost?: boolean }) {
+  const cls = ghost
+    ? "border border-dashed border-[var(--line-strong)]"
+    : full
+      ? "bg-brand"
+      : "border-2 border-brand bg-card";
+  return (
+    <span className={`block shrink-0 rounded-full ${cls}`} style={{ width: size, height: size }} />
+  );
+}
+
+function RelevanceBar({ value }: { value: number }) {
+  return (
+    <div
+      role="img"
+      aria-label={`Relevance ${value} out of 10`}
+      className="flex items-center gap-[3px]"
+    >
+      {Array.from({ length: 10 }, (_, i) => (
+        <span
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed ten segments
+          key={i}
+          className={`h-3 w-1.5 rounded-sm ${i < value ? "bg-brand" : "bg-muted"}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Block({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-sm">{value}</span>
+    </div>
+  );
+}
+
+/* ── map: the evidence graph, with the selected source read beside it ───── */
 export function MapView({
   project,
   selectedId,
@@ -45,189 +121,213 @@ export function MapView({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
-  const sel: Source | null = project.sources.find((s) => s.id === selectedId) ?? null;
-  const setSel = (s: Source) => onSelect(s.id);
+  const sources = [...project.sources].sort((a, b) =>
+    a.id.localeCompare(b.id, undefined, { numeric: true }),
+  );
+  const sel: Source | null = sources.find((s) => s.id === selectedId) ?? null;
   const scanning = project.status === "mapping";
-  const count = project.sources.length;
-  const ghostIdx = scanning ? Array.from({ length: GHOSTS }, (_, k) => count + k) : [];
-  // The ring holds the real sources plus the ghost slots, so ghosts never land on a real node.
-  const slots = Math.max(count + ghostIdx.length, 1);
-  const pos = (i: number) => {
-    const a = (i / slots) * Math.PI * 2 - Math.PI / 2;
-    const r = i % 2 ? 215 : 175;
-    return [CX + Math.cos(a) * r * 1.35, CY + Math.sin(a) * r] as const;
-  };
-  const failedMapping =
-    project.status === "failed" && (count === 0 || /map/i.test(project.failure?.stage ?? ""));
+  const count = sources.length;
+  const failedEmpty = project.status === "failed" && count === 0;
   const quote = sel?.quote.trim() ?? "";
-  const quoteChecked = quote !== "" && sel?.quote_verified === true;
-  // "Key numbers" only when the text actually holds figures; otherwise it is prose.
   const keyLabel = sel && /\d/.test(sel.key_numbers) ? "Key numbers" : "Takeaway";
+
   useEffect(() => {
     if (!selectedId && project.sources.length) onSelect(project.sources[0].id);
   }, [project.sources, selectedId, onSelect]);
 
+  if (failedEmpty) {
+    return (
+      <Empty className="border-border">
+        <EmptyHeader>
+          <EmptyTitle>Mapping stopped</EmptyTitle>
+          <EmptyDescription>
+            {project.failure?.service && (
+              <span className="block font-mono text-xs">{project.failure.service}</span>
+            )}
+            {project.failure?.message ?? "No sources could be mapped for this question."}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+
+  const inner = sources.filter((s) => (s.relevance ?? 0) >= 8);
+  const outer = sources.filter((s) => (s.relevance ?? 0) < 8);
+  const outerN = outer.length + (scanning ? GHOSTS : 0);
+  const innerSlots = ringSlots(inner.length, INNER, Math.PI / (inner.length || 1));
+  const outerSlots = ringSlots(outerN, OUTER, 0);
+
+  const placed = [
+    ...inner.map((s, i) => ({ s, slot: innerSlots[i] })),
+    ...outer.map((s, i) => ({ s, slot: outerSlots[i] })),
+  ];
+  const ghostSlots = outerSlots.slice(outer.length);
+  const selSlot = placed.find((p) => p.s.id === sel?.id)?.slot;
+
   return (
-    <div className="ph-view ph-map">
-      <div className="ph-map-grid">
-        <div className="ph-map-main">
-          <div className="ph-stage">
-            <svg viewBox={`0 0 ${VB_W} ${VB_H}`} className="ph-svg">
-              <title>Sources mapped around the research question</title>
-              <defs>
-                <radialGradient id="ph-core">
-                  <stop offset="0" stopColor="var(--ph-glow)" />
-                  <stop offset="1" stopColor="var(--ph-red)" stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id="ph-sweep" x1="0" x2="1">
-                  <stop offset="0" stopColor="var(--ph-glow)" stopOpacity="0" />
-                  <stop offset="1" stopColor="var(--ph-glow)" stopOpacity="0.35" />
-                </linearGradient>
-              </defs>
-              {[150, 215, 280].map((r) => (
-                <ellipse key={r} cx={CX} cy={CY} rx={r * 1.35} ry={r} className="ph-orbit" />
+    <div className="flex flex-col gap-8">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="relative flex flex-col gap-3 rounded-xl border border-border bg-card p-3 animate-in fade-in duration-200 motion-reduce:animate-none">
+          {scanning && (
+            <div className="absolute top-3 left-3 z-10 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Spinner className="size-3.5" />
+              Searching with Keenable…
+            </div>
+          )}
+
+          <div className="relative mx-auto aspect-[4/3] w-full max-h-[440px] max-w-[587px]">
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              className="absolute inset-0 size-full"
+              role="img"
+              aria-label="Evidence map: sources arranged around the research question"
+            >
+              {[INNER, OUTER].map((r) => (
+                <ellipse
+                  key={r.rx}
+                  cx={CX}
+                  cy={CY}
+                  rx={r.rx}
+                  ry={r.ry}
+                  fill="none"
+                  stroke="var(--line)"
+                  strokeDasharray="2 4"
+                  strokeWidth={1}
+                  vectorEffect="non-scaling-stroke"
+                />
               ))}
-              {scanning && (
-                <g className="ph-radar">
-                  <path d="M400,290 L690,290 A290,215 0 0,0 605,138 Z" fill="url(#ph-sweep)" />
-                </g>
-              )}
-              {project.sources.map((s, i) => {
-                const [x, y] = pos(i);
-                return (
+              {placed
+                .filter((p) => p.s.id !== sel?.id)
+                .map(({ s, slot }) => (
                   <line
-                    key={`l${s.id}`}
+                    key={s.id}
                     x1={CX}
                     y1={CY}
-                    x2={x}
-                    y2={y}
-                    className={`ph-edge ${sel?.id === s.id ? "on" : ""}`}
-                    pathLength={1}
+                    x2={slot.x}
+                    y2={slot.y}
+                    stroke="var(--line-strong)"
+                    strokeWidth={1}
+                    vectorEffect="non-scaling-stroke"
                   />
-                );
-              })}
-              <g className="ph-ghosts">
-                {ghostIdx.map((i) => {
-                  const [x, y] = pos(i);
-                  return <circle key={`ghost${i}`} cx={x} cy={y} r={14} className="ph-ghost" />;
-                })}
-              </g>
-              <circle cx={CX} cy={CY} r="70" fill="url(#ph-core)" opacity="0.5" />
-              <g className="ph-qgroup">
-                <circle cx={CX} cy={CY} r="34" className="ph-qnode" />
-                <text x={CX} y={CY + 6} textAnchor="middle" className="ph-qtext">
-                  Q
-                </text>
-                <title>{project.question}</title>
-              </g>
-              {project.sources.map((s, i) => {
-                const [x, y] = pos(i);
-                const r = nodeRadius(s);
-                return (
-                  // biome-ignore lint/a11y/useSemanticElements: an SVG node inside the canvas; a <button> cannot sit in <svg>
-                  <g
-                    key={s.id}
-                    className={`ph-node ${s.read_depth} ${sel?.id === s.id ? "sel" : ""}`}
-                    style={{ transformOrigin: `${x}px ${y}px` }}
-                    onClick={() => setSel(s)}
-                    onKeyDown={(e) => e.key === "Enter" && setSel(s)}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={`${s.id}: ${s.title}`}
-                  >
-                    <circle cx={x} cy={y} r={r + 10} className="ph-halo" />
-                    <circle cx={x} cy={y} r={r} />
-                    <text x={x} y={y + 4} textAnchor="middle">
-                      {s.id}
-                    </text>
-                    <title>{s.title}</title>
-                  </g>
-                );
-              })}
+                ))}
+              {selSlot && (
+                <line
+                  x1={CX}
+                  y1={CY}
+                  x2={selSlot.x}
+                  y2={selSlot.y}
+                  stroke="var(--brand)"
+                  strokeWidth={1.5}
+                  vectorEffect="non-scaling-stroke"
+                />
+              )}
             </svg>
-            {project.sources.map((s, i) => {
-              const [x, y] = pos(i);
+
+            <div className="absolute top-1/2 left-1/2 z-10 max-w-[34%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-border bg-background px-3 py-1.5 text-center text-xs font-medium">
+              {shortQuestion(project.question)}
+            </div>
+
+            {placed.map(({ s, slot }) => {
+              const selected = sel?.id === s.id;
               return (
-                <span
-                  key={`t${s.id}`}
-                  className={`ph-nlabel ${s.read_depth}${sel?.id === s.id ? " sel" : ""}`}
-                  style={{
-                    left: `${(x / VB_W) * 100}%`,
-                    top: `${((y + nodeRadius(s) + 8) / VB_H) * 100}%`,
-                  }}
-                  title={s.title}
-                  aria-hidden="true"
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={selected}
+                  aria-label={`${s.id} ${s.title}`}
+                  onClick={() => onSelect(s.id)}
+                  className="absolute z-20 flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  style={{ left: pct(slot.x, W), top: pct(slot.y, H) }}
                 >
-                  {shortTitle(s.title)}
-                </span>
+                  <Marker size={markerSize(s)} full={s.read_depth === "full"} />
+                  <span
+                    style={{ maxWidth: labelMaxWidth(slot) }}
+                    className={`pointer-events-none absolute line-clamp-2 text-balance rounded-md px-1.5 py-0.5 text-xs leading-tight ${labelClass(slot)} ${
+                      selected
+                        ? "bg-brand-tint font-medium text-foreground"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    <span className="font-mono tabular-nums">{s.id}</span> {shortName(s)}
+                  </span>
+                </button>
               );
             })}
-            <span
-              className="ph-qlabel"
-              style={{ left: "50%", top: `${((CY + 34 + 10) / VB_H) * 100}%` }}
-              title={project.question}
-              aria-hidden="true"
-            >
-              {shortQuestion(project.question)}
-            </span>
+
+            {ghostSlots.map((slot) => (
+              <span
+                key={`${slot.x.toFixed(1)}-${slot.y.toFixed(1)}`}
+                aria-hidden="true"
+                className="absolute z-20 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+                style={{ left: pct(slot.x, W), top: pct(slot.y, H) }}
+              >
+                <Marker size={12} ghost />
+              </span>
+            ))}
           </div>
-          <div className="ph-legend">
-            <span>
-              <i className="full" />
-              read in full
+
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground">
+            <div className="flex items-center gap-4">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-brand" />
+                read in full
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full border-2 border-brand" />
+                abstract only
+              </span>
+            </div>
+            <span className="tabular-nums">
+              {count} {count === 1 ? "source" : "sources"} · Keenable Search
             </span>
-            <span>
-              <i className="abstract" />
-              abstract only
-            </span>
-            <span className="ph-count">
-              {count} {count === 1 ? "source" : "sources"}
-              {scanning ? " so far" : ""}
-            </span>
-            {scanning && <span className="ph-via">via Keenable Search</span>}
           </div>
         </div>
-        <aside className="ph-map-side">
-          {failedMapping && (
-            <article className="ph-card ph-source ph-failed" role="alert">
-              <h2>Mapping stopped</h2>
-              {project.failure?.service && (
-                <p className="ph-fail-service">{project.failure.service}</p>
+
+        <aside className="min-w-0 self-start">
+          {sel ? (
+            <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
+              <div className="flex items-baseline gap-2 text-xs text-muted-foreground">
+                <span className="font-mono tabular-nums">{sel.id}</span>
+                <span className="truncate">{hostOf(sel.url)}</span>
+              </div>
+              <h2 className="line-clamp-3 text-sm font-medium">{sel.title}</h2>
+              <div className="flex flex-col gap-3">
+                <Block label="Claim" value={sel.claim} />
+                <Block label="Method" value={sel.method} />
+                <Block label={keyLabel} value={sel.key_numbers} />
+              </div>
+              {quote && (
+                <div className="flex flex-col gap-1.5">
+                  <blockquote className="rounded-md bg-muted p-3 text-sm italic">
+                    {quote}
+                  </blockquote>
+                  {sel.quote_verified && (
+                    <span className="text-xs text-green">Quote checked in the text</span>
+                  )}
+                </div>
               )}
-              <p>{project.failure?.message ?? "No sources could be mapped for this question."}</p>
-            </article>
-          )}
-          {sel && (
-            <article className="ph-card ph-source" key={sel.id}>
-              <header>
-                <b>{sel.id}</b>
-                <a href={sel.url} target="_blank" rel="noreferrer">
-                  {new URL(sel.url).hostname}
-                </a>
-              </header>
-              <h2>{sel.title}</h2>
-              <dl>
-                <div>
-                  <dt>Claim</dt>
-                  <dd>{sel.claim}</dd>
-                </div>
-                <div>
-                  <dt>Method</dt>
-                  <dd>{sel.method}</dd>
-                </div>
-                <div>
-                  <dt>{keyLabel}</dt>
-                  <dd>{sel.key_numbers}</dd>
-                </div>
-              </dl>
-              {quote && <blockquote className="ph-quote">“{quote}”</blockquote>}
-              <footer>
-                <span className={quoteChecked ? "ok" : ""}>
-                  {quoteChecked ? "Quote checked in the text" : "Read from the abstract"}
-                </span>
-                <span>Relevance {sel.relevance ?? "–"}/10</span>
-              </footer>
-            </article>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Badge variant="outline">
+                  {sel.read_depth === "full" ? "read in full" : "abstract only"}
+                </Badge>
+                {sel.relevance != null && <RelevanceBar value={sel.relevance} />}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  render={<a href={sel.url} target="_blank" rel="noreferrer" />}
+                >
+                  Open paper
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Empty className="border-border">
+              <EmptyHeader>
+                <EmptyTitle>
+                  {scanning ? "Sources appear as they are read" : "No source selected"}
+                </EmptyTitle>
+              </EmptyHeader>
+            </Empty>
           )}
         </aside>
       </div>

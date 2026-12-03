@@ -1,3 +1,4 @@
+import { Fragment, useRef } from "react";
 import type { Project, RunEvent } from "@/lib/research/types";
 import { FindingsView } from "./views/FindingsView";
 import { MapView } from "./views/MapView";
@@ -7,12 +8,33 @@ import { WatchView } from "./views/WatchView";
 
 export const TABS = ["map", "plan", "run", "findings", "watch"] as const;
 export type Tab = (typeof TABS)[number];
+const LABEL: Record<Tab, string> = {
+  map: "Map",
+  plan: "Plan",
+  run: "Run",
+  findings: "Findings",
+  watch: "Watch",
+};
 
 export function stageTab(p: Project): Tab {
   if (p.findings) return "findings";
   if (p.run) return "run";
   if (p.plan) return "plan";
   return "map";
+}
+
+type StageState = "done" | "live" | "next";
+
+/** How far each stage has got, for the rail's dots and connecting lines. */
+function stageStates(p: Project): Record<Tab, StageState> {
+  const mapDone = p.status !== "mapping" && p.sources.length > 0;
+  return {
+    map: mapDone ? "done" : p.status === "mapping" ? "live" : "next",
+    plan: p.plan ? "done" : p.status === "planning" ? "live" : "next",
+    run: p.run?.status === "done" ? "done" : p.run ? "live" : "next",
+    findings: p.findings ? "done" : "next",
+    watch: p.watch.status === "active" ? "done" : p.watch.status === "checking" ? "live" : "next",
+  };
 }
 
 export function Canvas({
@@ -34,41 +56,91 @@ export function Canvas({
   onOpenSource: (id: string) => void;
   onAsk: (q: string) => void;
 }) {
-  const ready: Record<Tab, boolean> = { map: true, plan: !!project.plan, run: !!project.run, findings: !!project.findings, watch: project.watch.status !== "off" };
+  const states = stageStates(project);
+  const open = (t: Tab) => t === "map" || states[t] !== "next";
+  const rail = useRef<HTMLDivElement>(null);
+  const move = (from: Tab, dir: 1 | -1) => {
+    const avail = TABS.filter(open);
+    const next = avail[(avail.indexOf(from) + dir + avail.length) % avail.length];
+    onTab(next);
+    rail.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+  };
+
   return (
-    <section className="ph-canvas" aria-label="Visual">
-      <div className="ph-tabs" role="tablist" aria-label="Stages">
-        {TABS.map((t, i) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={t === tab}
-            aria-keyshortcuts={String(i + 1)}
-            disabled={!ready[t]}
-            onClick={() => onTab(t)}
-            onKeyDown={(e) => {
-              if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-              const open = TABS.filter((x) => ready[x]);
-              const k = open.indexOf(t) + (e.key === "ArrowRight" ? 1 : -1);
-              const next = open[(k + open.length) % open.length];
-              onTab(next);
-              (e.currentTarget.parentElement?.querySelector(`[data-tab="${next}"]`) as HTMLElement | null)?.focus();
-            }}
-            data-tab={t}
-          >
-            <kbd className="ph-key" aria-hidden="true">{i + 1}</kbd>
-            {t}
-            {t === "watch" && project.watch.hits.length > 0 && <span className="ph-count-badge">{project.watch.hits.length}</span>}
-          </button>
-        ))}
+    <section className="flex min-h-0 min-w-0 flex-col" aria-label="Live view">
+      <div
+        ref={rail}
+        role="tablist"
+        aria-label="Stages"
+        className="flex h-12 shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-4"
+      >
+        {TABS.map((t, i) => {
+          const s = states[t];
+          const selected = t === tab;
+          return (
+            <Fragment key={t}>
+              {i > 0 && (
+                <span
+                  aria-hidden="true"
+                  className={`h-px w-6 shrink-0 ${states[TABS[i - 1]] === "done" && s !== "next" ? "bg-brand" : "bg-border"}`}
+                />
+              )}
+              <button
+                type="button"
+                role="tab"
+                data-tab={t}
+                aria-selected={selected}
+                aria-keyshortcuts={String(i + 1)}
+                title={`${LABEL[t]} (${i + 1})`}
+                disabled={!open(t)}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => onTab(t)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight") move(t, 1);
+                  if (e.key === "ArrowLeft") move(t, -1);
+                }}
+                className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm transition-colors disabled:cursor-default disabled:opacity-40 ${
+                  selected
+                    ? "bg-muted font-medium text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-2 rounded-full ${
+                    s === "done"
+                      ? "bg-brand"
+                      : s === "live"
+                        ? "animate-pulse bg-brand ring-4 ring-brand/20 motion-reduce:animate-none"
+                        : "border border-muted-foreground/60"
+                  }`}
+                />
+                {LABEL[t]}
+                {t === "watch" && project.watch.hits.length > 0 && (
+                  <span className="rounded-full bg-brand-tint px-1.5 font-mono text-xs text-brand-ink tabular-nums">
+                    {project.watch.hits.length}
+                  </span>
+                )}
+              </button>
+            </Fragment>
+          );
+        })}
       </div>
-      <div className="ph-stage" key={tab} role="tabpanel">
-        {tab === "map" && <MapView project={project} selectedId={selectedId} onSelect={onSelect} />}
-        {tab === "plan" && <PlanView project={project} onOpenSource={onOpenSource} />}
-        {tab === "run" && <RunView project={project} events={events} />}
-        {tab === "findings" && <FindingsView project={project} onOpenSource={onOpenSource} onAsk={onAsk} />}
-        {tab === "watch" && <WatchView project={project} onAsk={onAsk} />}
+      <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel" aria-label={LABEL[tab]}>
+        <div
+          className="mx-auto w-full max-w-5xl p-6 duration-200 animate-in fade-in motion-reduce:animate-none"
+          key={tab}
+        >
+          {tab === "map" && (
+            <MapView project={project} selectedId={selectedId} onSelect={onSelect} />
+          )}
+          {tab === "plan" && <PlanView project={project} onOpenSource={onOpenSource} />}
+          {tab === "run" && <RunView project={project} events={events} />}
+          {tab === "findings" && (
+            <FindingsView project={project} onOpenSource={onOpenSource} onAsk={onAsk} />
+          )}
+          {tab === "watch" && <WatchView project={project} onAsk={onAsk} />}
+        </div>
       </div>
     </section>
   );
