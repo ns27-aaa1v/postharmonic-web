@@ -1,7 +1,8 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowUpIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Sessions } from "@/components/research/Sessions";
 import { Mark } from "@/components/shell/logo";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/research/api";
@@ -13,6 +14,8 @@ const EXAMPLES = [
   "How many labelled examples does a small text classifier need before accuracy plateaus?",
 ];
 
+const LINK = "underline-offset-4 hover:text-foreground hover:underline";
+
 export const Route = createFileRoute("/")({
   staticData: { title: "Ask" },
   component: Ask,
@@ -22,6 +25,7 @@ function Ask() {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sessions, setSessions] = useState(false);
 
   const submit = async (question: string) => {
     if (question.trim().length < 10) return;
@@ -104,14 +108,19 @@ function Ask() {
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate({ to: "/demo" })}
-          className="self-start text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
-          Or watch a full run in the demo →
-        </button>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
+          <button type="button" onClick={() => setSessions(true)} className={LINK}>
+            Past research
+          </button>
+          <Link to="/market" className={LINK}>
+            Trained models for sale
+          </Link>
+          <button type="button" onClick={() => navigate({ to: "/demo" })} className={LINK}>
+            Watch a full run in the demo →
+          </button>
+        </div>
       </div>
+      <Sessions open={sessions} onOpenChange={setSessions} />
     </div>
   );
 }
