@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- No <title> here: the app shell renders it, and a static one would win over it. -->
+    <script>
+      // Before first paint, so the page never flashes the wrong skin or theme.
+      // The keys match src/lib/appearance.ts.
+      (() => {
+        const root = document.documentElement;
+        const theme =
+          localStorage.getItem("kit:theme") ??
+          (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        root.classList.toggle("dark", theme === "dark");
+        root.dataset.skin = localStorage.getItem("kit:skin") ?? "quiet";
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

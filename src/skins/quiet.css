@@ -1,0 +1,120 @@
+/*
+ * Quiet: the default skin. Cool neutrals, ink, and one cobalt signal.
+ * Dense and Linear-like. Every value a skin may set is set here; copy this file
+ * to start a new skin and add its name to SKINS in lib/appearance.ts.
+ */
+:root {
+  color-scheme: light;
+
+  --skin-font-sans: "Inter Variable";
+  --skin-font-mono: "JetBrains Mono Variable";
+
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 10px;
+  --radius-overlay: 12px;
+  /* Badges, switches and bar tracks. */
+  --radius-pill: 9999px;
+
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-link: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Density: every spacing utility multiplies this. */
+  --spacing: 0.25rem;
+
+  --page: oklch(0.985 0.002 262);
+  --canvas: oklch(0.965 0.003 262);
+  --surface: oklch(1 0 0);
+  --inset: oklch(0.975 0.003 262);
+  --hover: oklch(0.955 0.004 262);
+  --hover-2: oklch(0.925 0.005 262);
+  --field: oklch(0.955 0.004 262);
+  --stripe: oklch(0.21 0.012 262 / 0.07);
+  --stripe-bg: oklch(0.97 0.002 262);
+  /* Behind a dialog. */
+  --scrim: oklch(0.2 0.02 262 / 0.25);
+
+  /* Each ink clears 4.5:1 on all seven surfaces. */
+  --ink: oklch(0.21 0.012 262);
+  --ink-2: oklch(0.4 0.012 262);
+  --ink-3: oklch(0.5 0.01 262);
+  --line: oklch(0.925 0.004 262);
+  --line-strong: oklch(0.885 0.005 262);
+
+  --brand: oklch(0.52 0.2 262);
+  --brand-ink: oklch(0.46 0.19 262);
+  --brand-tint: oklch(0.95 0.03 262);
+  --on-brand: oklch(0.99 0 0);
+  /* The edge of a brand fill. Only needed where the fill is close to the page. */
+  --brand-edge: transparent;
+
+  --green: oklch(0.52 0.15 150);
+  --green-tint: oklch(0.955 0.04 150);
+  --orange: oklch(0.55 0.16 52);
+  --orange-tint: oklch(0.97 0.035 70);
+  --red: oklch(0.55 0.2 25);
+  --red-tint: oklch(0.955 0.03 25);
+
+  --tooltip-bg: oklch(0.24 0.012 262);
+  --tooltip-fg: oklch(0.97 0.003 262);
+  --tooltip-muted: oklch(0.72 0.01 262);
+  --tooltip-border: oklch(0.34 0.012 262);
+
+  --shadow-hairline: 0 0 0 1px var(--line);
+  --shadow-btn: 0 0 0 1px var(--line-strong), 0 1px 2px oklch(0.2 0.02 262 / 0.06);
+  --shadow-card:
+    0 0 0 1px var(--line), 0 1px 2px oklch(0.2 0.02 262 / 0.04),
+    0 2px 6px oklch(0.2 0.02 262 / 0.03);
+  --shadow-raised: 0 0 0 1px var(--line), 0 2px 10px oklch(0.2 0.02 262 / 0.05);
+  --shadow-overlay:
+    0 0 0 1px var(--line), 0 2px 6px oklch(0.2 0.02 262 / 0.05),
+    0 12px 32px oklch(0.2 0.02 262 / 0.12);
+  --shadow-inset-field: inset 0 1px 2px oklch(0.2 0.02 262 / 0.1);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --page: oklch(0.185 0.006 262);
+  --canvas: oklch(0.205 0.006 262);
+  --surface: oklch(0.235 0.007 262);
+  --inset: oklch(0.215 0.006 262);
+  --hover: oklch(0.265 0.008 262);
+  --hover-2: oklch(0.295 0.009 262);
+  --field: oklch(0.27 0.008 262);
+  --stripe: oklch(1 0 0 / 0.055);
+  --stripe-bg: oklch(0.2 0.006 262);
+  --scrim: oklch(0 0 0 / 0.5);
+
+  --ink: oklch(0.96 0.003 262);
+  --ink-2: oklch(0.8 0.008 262);
+  --ink-3: oklch(0.69 0.01 262);
+  --line: oklch(0.275 0.008 262);
+  --line-strong: oklch(0.33 0.01 262);
+
+  --brand: oklch(0.56 0.2 262);
+  --brand-ink: oklch(0.78 0.12 262);
+  --brand-tint: oklch(0.56 0.2 262 / 0.18);
+  --on-brand: oklch(0.99 0 0);
+  --brand-edge: transparent;
+
+  --green: oklch(0.74 0.16 150);
+  --green-tint: oklch(0.74 0.16 150 / 0.14);
+  --orange: oklch(0.78 0.14 62);
+  --orange-tint: oklch(0.78 0.14 62 / 0.14);
+  --red: oklch(0.7 0.18 25);
+  --red-tint: oklch(0.7 0.18 25 / 0.14);
+
+  --tooltip-bg: oklch(0.14 0.006 262);
+  --tooltip-fg: oklch(0.96 0.003 262);
+  --tooltip-muted: oklch(0.72 0.01 262);
+  --tooltip-border: oklch(0.275 0.008 262);
+
+  --shadow-hairline: 0 0 0 1px var(--line);
+  --shadow-btn: 0 0 0 1px var(--line-strong), 0 1px 2px oklch(0 0 0 / 0.3);
+  --shadow-card: 0 0 0 1px var(--line), 0 1px 2px oklch(0 0 0 / 0.2), 0 2px 6px oklch(0 0 0 / 0.2);
+  --shadow-raised: 0 0 0 1px var(--line), 0 2px 10px oklch(0 0 0 / 0.22);
+  --shadow-overlay:
+    0 0 0 1px var(--line-strong), 0 2px 6px oklch(0 0 0 / 0.2), 0 12px 32px oklch(0 0 0 / 0.36);
+  --shadow-inset-field: inset 0 1px 2px oklch(0 0 0 / 0.4);
+}

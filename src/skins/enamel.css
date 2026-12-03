@@ -1,0 +1,112 @@
+/*
+ * Enamel: the contrasting skin. A rail map fired in enamel: midnight blue and
+ * porcelain white, a signal-yellow plate for the primary action, and green,
+ * orange and scarlet line inks for status. Nothing is soft: elevation is drawn
+ * with keylines and double rules, corners are machined tight, and pills are
+ * square.
+ *
+ * Its job is to prove the token mapping: any component that looks the same
+ * under Quiet and Enamel is reading a value that is not a token.
+ */
+[data-skin="enamel"] {
+  color-scheme: light;
+
+  --skin-font-sans: "Overpass Variable";
+  --skin-font-mono: "Overpass Mono Variable";
+
+  --radius-chip: 2px;
+  --radius-control: 3px;
+  --radius-card: 4px;
+  --radius-overlay: 6px;
+  --radius-pill: var(--radius-chip);
+
+  --ease-out-strong: cubic-bezier(0.2, 0, 0, 1);
+  --ease-link: cubic-bezier(0.2, 0, 0, 1);
+
+  --spacing: 0.25rem;
+
+  /* Light: a white enamel sign with blue lettering. Porcelain is a cool white. */
+  --page: oklch(0.985 0.002 265);
+  --canvas: oklch(0.955 0.004 265);
+  --surface: oklch(1 0 0);
+  --inset: oklch(0.965 0.003 265);
+  --hover: oklch(0.94 0.004 265);
+  --hover-2: oklch(0.91 0.004 265);
+  --field: oklch(0.965 0.003 265);
+  --stripe: oklch(0.25 0.09 265 / 0.08);
+  --stripe-bg: oklch(0.97 0.003 265);
+  --scrim: oklch(0.12 0.06 265 / 0.4);
+
+  --ink: oklch(0.25 0.09 265);
+  --ink-2: oklch(0.38 0.08 265);
+  --ink-3: oklch(0.48 0.06 265);
+  --line: oklch(0.25 0.09 265 / 0.16);
+  --line-strong: oklch(0.25 0.09 265 / 0.34);
+
+  /* The yellow plate is the fill; as text on white it would vanish, so brand-ink is cobalt. */
+  --brand: oklch(0.87 0.16 92);
+  --brand-ink: oklch(0.4 0.16 262);
+  --brand-tint: oklch(0.87 0.16 92 / 0.22);
+  --on-brand: oklch(0.25 0.09 265);
+  --brand-edge: var(--line-strong);
+
+  --green: oklch(0.46 0.15 150);
+  --green-tint: oklch(0.46 0.15 150 / 0.12);
+  --orange: oklch(0.5 0.16 50);
+  --orange-tint: oklch(0.5 0.16 50 / 0.12);
+  --red: oklch(0.52 0.21 25);
+  --red-tint: oklch(0.52 0.21 25 / 0.1);
+
+  --tooltip-bg: oklch(0.25 0.09 265);
+  --tooltip-fg: oklch(0.985 0.002 265);
+  --tooltip-muted: oklch(0.8 0.04 265);
+  --tooltip-border: oklch(0.25 0.09 265);
+
+  /* Five levels, all keylines: a heavier rule, then a double rule, then a framed panel. */
+  --shadow-hairline: 0 0 0 1px var(--line);
+  --shadow-btn: 0 0 0 1px var(--line-strong);
+  --shadow-card: 0 0 0 1px var(--line-strong), 0 0 0 2px var(--line);
+  --shadow-raised: 0 0 0 1px var(--line-strong), 0 0 0 3px var(--page), 0 0 0 4px var(--line);
+  --shadow-overlay: 0 0 0 1px var(--ink), 0 0 0 4px var(--page), 0 0 0 5px var(--line-strong);
+  --shadow-inset-field: inset 0 0 0 1px var(--line);
+}
+
+/* Dark: the mural itself. */
+[data-skin="enamel"].dark {
+  color-scheme: dark;
+
+  --page: oklch(0.2 0.07 265);
+  --canvas: oklch(0.165 0.06 265);
+  --surface: oklch(0.245 0.08 265);
+  --inset: oklch(0.18 0.065 265);
+  --hover: oklch(0.285 0.09 265);
+  --hover-2: oklch(0.33 0.1 265);
+  --field: oklch(0.165 0.06 265);
+  --stripe: oklch(0.985 0.002 265 / 0.07);
+  --stripe-bg: oklch(0.185 0.065 265);
+  --scrim: oklch(0.1 0.05 265 / 0.6);
+
+  --ink: oklch(0.985 0.002 265);
+  --ink-2: oklch(0.84 0.03 265);
+  --ink-3: oklch(0.74 0.045 265);
+  --line: oklch(0.985 0.002 265 / 0.16);
+  --line-strong: oklch(0.985 0.002 265 / 0.32);
+
+  --brand: oklch(0.87 0.16 92);
+  --brand-ink: oklch(0.87 0.16 92);
+  --brand-tint: oklch(0.87 0.16 92 / 0.16);
+  --on-brand: oklch(0.2 0.07 265);
+  --brand-edge: transparent;
+
+  --green: oklch(0.8 0.17 150);
+  --green-tint: oklch(0.8 0.17 150 / 0.16);
+  --orange: oklch(0.78 0.15 55);
+  --orange-tint: oklch(0.78 0.15 55 / 0.16);
+  --red: oklch(0.72 0.19 25);
+  --red-tint: oklch(0.72 0.19 25 / 0.18);
+
+  --tooltip-bg: oklch(0.985 0.002 265);
+  --tooltip-fg: oklch(0.2 0.07 265);
+  --tooltip-muted: oklch(0.45 0.06 265);
+  --tooltip-border: oklch(0.985 0.002 265);
+}

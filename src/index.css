@@ -1,0 +1,247 @@
+/*
+ * The token file. It names every colour, shadow, radius, font and easing the app
+ * may use and maps them onto Tailwind utilities. It holds no values: those live
+ * in src/skins/, one file per skin.
+ *
+ * The canonical names are Beautiful UI's (page, surface, ink, line, shadow-card,
+ * radius-control …). shadcn's names (background, primary, muted, border …) are
+ * aliases of them, so a component from either source follows the active skin.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/overpass";
+@import "@fontsource-variable/overpass-mono";
+
+@import "./skins/quiet.css";
+@import "./skins/enamel.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  /* Surfaces, from the page up. */
+  --color-page: var(--page);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-inset: var(--inset);
+  --color-hover: var(--hover);
+  --color-hover-2: var(--hover-2);
+  --color-field: var(--field);
+  --color-stripe: var(--stripe);
+  --color-stripe-bg: var(--stripe-bg);
+
+  /* Ink ramp and hairlines. */
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  /*
+   * The one signal colour. Beautiful UI calls these accent, accent-ink and
+   * accent-tint; shadcn already uses "accent" for a hover surface, so its
+   * components are renamed to brand-* when they are vendored.
+   */
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-tint: var(--brand-tint);
+  --color-on-brand: var(--on-brand);
+  --color-brand-edge: var(--brand-edge);
+  --color-scrim: var(--scrim);
+
+  /* Status. */
+  --color-green: var(--green);
+  --color-green-tint: var(--green-tint);
+  --color-orange: var(--orange);
+  --color-orange-tint: var(--orange-tint);
+  --color-red: var(--red);
+  --color-red-tint: var(--red-tint);
+
+  --color-tooltip-bg: var(--tooltip-bg);
+  --color-tooltip-fg: var(--tooltip-fg);
+  --color-tooltip-muted: var(--tooltip-muted);
+  --color-tooltip-border: var(--tooltip-border);
+
+  /* Elevation: every level is a 1px ring plus a shadow. */
+  --shadow-hairline: var(--shadow-hairline);
+  --shadow-btn: var(--shadow-btn);
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-overlay: var(--shadow-overlay);
+  --shadow-inset-field: var(--shadow-inset-field);
+
+  --radius-chip: var(--radius-chip);
+  --radius-control: var(--radius-control);
+  --radius-card: var(--radius-card);
+  --radius-overlay: var(--radius-overlay);
+  --radius-pill: var(--radius-pill);
+
+  --ease-out-strong: var(--ease-out-strong);
+  --ease-link: var(--ease-link);
+
+  --font-sans: var(--skin-font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--skin-font-mono), ui-monospace, "SF Mono", monospace;
+  --font-heading: var(--font-sans);
+
+  /* 13px, so shadcn controls (text-sm) sit at Beautiful UI's base size. */
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: calc(1.25 / 0.8125);
+
+  /* shadcn's names, resolved through the aliases below. */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /*
+   * shadcn sizes by role, not by number: lg is what it puts on buttons and
+   * inputs, md and sm on the items inside them, xl on dialogs, 4xl on badges.
+   */
+  --radius-sm: var(--radius-chip);
+  --radius-md: var(--radius-chip);
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-overlay);
+  --radius-2xl: calc(var(--radius-overlay) + 4px);
+  --radius-3xl: calc(var(--radius-overlay) + 8px);
+  --radius-4xl: var(--radius-pill);
+
+  --shadow-xs: var(--shadow-btn);
+  --shadow-sm: var(--shadow-card);
+  --shadow-md: var(--shadow-raised);
+  --shadow-lg: var(--shadow-overlay);
+  --shadow-xl: var(--shadow-overlay);
+}
+
+/*
+ * shadcn → canonical. Declared on the element that carries the skin, so each
+ * alias resolves against the active skin's values. A variable the shadcn CLI
+ * adds here later with a literal colour is a hole in the mapping: point it at a
+ * canonical name.
+ */
+:root {
+  --background: var(--page);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --secondary: var(--field);
+  --secondary-foreground: var(--ink);
+  --muted: var(--hover);
+  --muted-foreground: var(--ink-2);
+  --accent: var(--hover);
+  --accent-foreground: var(--ink);
+  --destructive: var(--red);
+  --border: var(--line);
+  --input: var(--line-strong);
+  /* brand-ink, not brand: a focus ring has to show against the page in every skin. */
+  --ring: var(--brand-ink);
+  --chart-1: var(--brand);
+  --chart-2: var(--green);
+  --chart-3: var(--orange);
+  --chart-4: var(--red);
+  --chart-5: var(--ink-3);
+  --sidebar: var(--canvas);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--on-brand);
+  --sidebar-accent: var(--hover);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--brand-ink);
+  --radius: var(--radius-control);
+  --radius-sm: var(--radius-chip);
+  --radius-md: var(--radius-chip);
+  --radius-lg: var(--radius-control);
+  --radius-xl: var(--radius-overlay);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  body {
+    @apply bg-background text-sm text-foreground;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* A disabled control loses its hue as well as its strength. */
+  :disabled,
+  [data-disabled],
+  [aria-disabled="true"] {
+    filter: grayscale(1);
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--brand) 24%, transparent);
+  }
+
+  input,
+  textarea {
+    caret-color: var(--brand-ink);
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+  }
+
+  /* Components that draw their own focus ring set outline-none and are unaffected. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * The re-ink: changing skin or theme wipes the new look in behind a 45° edge
+ * that starts at the top right corner. lib/appearance.ts drives the clip-path.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

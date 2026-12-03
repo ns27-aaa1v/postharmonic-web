@@ -54,4 +54,6 @@ After `pnpm build`, `grep -ri agentation dist/` must print nothing. Agentation i
 
 ## Credits
 
+Setup adapted from the team's pre-event starter kit (FastAPI, Postgres compose, justfile; React shell, tokens and vendored shadcn primitives).
+
 Libraries and component sources are listed above, and new ones are added here as they come in.
